@@ -56,11 +56,11 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 
 <div id="menu" class="overlay">
   <h1>Orman Koşusu</h1>
-  <p>Kamera hareketlerini görür. Kamera seni görür ve ormandaki tapınak yolunda koşan oyuncu sen olursun!</p>
+  <p>Kamera hareketlerini görür. Kamera seni görür ve ormandaki patikada koşan oyuncu sen olursun!</p>
   <div class="list">
     <div><b>Yerinde koş</b><br>Dizlerini kaldırdıkça hızlanırsın. Durursan puan kaybedersin.</div>
     <div><b>Zıpla</b><br>Yere devrilmiş ağaç gövdelerinin üstünden atla.</div>
-    <div><b>Eğil</b><br>Taş sütunlara dayanmış ağacın altından çömelerek geç.</div>
+    <div><b>Eğil</b><br>Kayalara dayanmış ağacın altından çömelerek geç.</div>
     <div><b>Sağa - sola kay</b><br>Kayalardan kaçmak için bir adım yana geç.</div>
     <div><b>Poz ver</b><br>Yeşil kapıdaki şeklin aynısını yap.</div>
     <div><b>Altın topla</b><br>Havada beliren altınlara elinle dokun.</div>
@@ -114,7 +114,7 @@ const PTS = { laneCoin: 1, pass: 3, pose: 10, handCoin: 5,
 const MP_VER = '0.10.14';
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 // Poly Haven (CC0) doku, model ve gökyüzü dosyaları
-const ASSETS = {"models":{"boulder_01":{"url":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/boulder_01/boulder_01_1k.gltf","inc":{"textures/boulder_01_arm_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/boulder_01/boulder_01_arm_1k.jpg","textures/boulder_01_diff_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/boulder_01/boulder_01_diff_1k.jpg","boulder_01.bin":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/boulder_01/boulder_01.bin","textures/boulder_01_nor_gl_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/boulder_01/boulder_01_nor_gl_1k.jpg"}},"dead_tree_trunk":{"url":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dead_tree_trunk/dead_tree_trunk_1k.gltf","inc":{"textures/dead_tree_trunk_arm_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk/dead_tree_trunk_arm_1k.jpg","textures/dead_tree_trunk_nor_gl_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk/dead_tree_trunk_nor_gl_1k.jpg","textures/dead_tree_trunk_diff_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk/dead_tree_trunk_diff_1k.jpg","dead_tree_trunk.bin":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dead_tree_trunk/dead_tree_trunk.bin"}},"dead_tree_trunk_02":{"url":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dead_tree_trunk_02/dead_tree_trunk_02_1k.gltf","inc":{"textures/dead_tree_trunk_02_diff_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk_02/dead_tree_trunk_02_diff_1k.jpg","textures/dead_tree_trunk_02_arm_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk_02/dead_tree_trunk_02_arm_1k.jpg","textures/dead_tree_trunk_02_nor_gl_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk_02/dead_tree_trunk_02_nor_gl_1k.jpg","dead_tree_trunk_02.bin":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dead_tree_trunk_02/dead_tree_trunk_02.bin"}},"fern_02":{"url":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fern_02/fern_02_1k.gltf","inc":{"textures/fern_02_arm_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_arm_1k.jpg","textures/fern_02_diff_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg","textures/fern_02_nor_gl_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_nor_gl_1k.jpg","fern_02.bin":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin"}}},"tex":{"mossy_cobblestone":{"diff":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_cobblestone/mossy_cobblestone_diff_1k.jpg","nor":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_cobblestone/mossy_cobblestone_nor_gl_1k.jpg","arm":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_cobblestone/mossy_cobblestone_arm_1k.jpg"},"forest_leaves_02":{"diff":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_02/forest_leaves_02_diffuse_1k.jpg","nor":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_02/forest_leaves_02_nor_gl_1k.jpg","arm":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forest_leaves_02/forest_leaves_02_arm_1k.jpg"},"mossy_sandstone":{"diff":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_sandstone/mossy_sandstone_diff_1k.jpg","nor":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_sandstone/mossy_sandstone_nor_gl_1k.jpg","arm":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/mossy_sandstone/mossy_sandstone_arm_1k.jpg"},"bark_brown_02":{"diff":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg","nor":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_nor_gl_1k.jpg","arm":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_arm_1k.jpg"}},"hdr":"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rainforest_trail_2k.hdr"};
+const ASSETS = {"models":{"dead_tree_trunk":{"url":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dead_tree_trunk/dead_tree_trunk_1k.gltf","inc":{"textures/dead_tree_trunk_arm_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk/dead_tree_trunk_arm_1k.jpg","textures/dead_tree_trunk_nor_gl_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk/dead_tree_trunk_nor_gl_1k.jpg","textures/dead_tree_trunk_diff_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk/dead_tree_trunk_diff_1k.jpg","dead_tree_trunk.bin":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dead_tree_trunk/dead_tree_trunk.bin"}},"dead_tree_trunk_02":{"url":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dead_tree_trunk_02/dead_tree_trunk_02_1k.gltf","inc":{"textures/dead_tree_trunk_02_diff_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk_02/dead_tree_trunk_02_diff_1k.jpg","textures/dead_tree_trunk_02_arm_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk_02/dead_tree_trunk_02_arm_1k.jpg","textures/dead_tree_trunk_02_nor_gl_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/dead_tree_trunk_02/dead_tree_trunk_02_nor_gl_1k.jpg","dead_tree_trunk_02.bin":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/dead_tree_trunk_02/dead_tree_trunk_02.bin"}},"fern_02":{"url":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fern_02/fern_02_1k.gltf","inc":{"textures/fern_02_arm_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_arm_1k.jpg","textures/fern_02_diff_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg","textures/fern_02_nor_gl_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_nor_gl_1k.jpg","fern_02.bin":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin"}},"rock_moss_set_01":{"url":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_moss_set_01/rock_moss_set_01_1k.gltf","inc":{"textures/rock_moss_set_01_nor_gl_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_nor_gl_1k.jpg","rock_moss_set_01.bin":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_moss_set_01/rock_moss_set_01.bin","textures/rock_moss_set_01_rough_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_rough_1k.jpg","textures/rock_moss_set_01_diff_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_moss_set_01/rock_moss_set_01_diff_1k.jpg"}},"shrub_02":{"url":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_02/shrub_02_1k.gltf","inc":{"textures/shrub_02_arm_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_02/shrub_02_arm_1k.jpg","textures/shrub_02_nor_gl_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_02/shrub_02_nor_gl_1k.jpg","shrub_02.bin":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_02/shrub_02.bin","textures/shrub_02_diff_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_02/shrub_02_diff_1k.jpg"}},"tree_stump_01":{"url":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/tree_stump_01/tree_stump_01_1k.gltf","inc":{"tree_stump_01.bin":"https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/tree_stump_01/tree_stump_01.bin","textures/tree_stump_01_diff_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_stump_01/tree_stump_01_diff_1k.jpg","textures/tree_stump_01_nor_gl_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_stump_01/tree_stump_01_nor_gl_1k.jpg","textures/tree_stump_01_arm_1k.jpg":"https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_stump_01/tree_stump_01_arm_1k.jpg"}}},"tex":{"gravel_ground_01":{"diff":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_diff_1k.jpg","nor":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_nor_gl_1k.jpg","arm":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_arm_1k.jpg"},"forrest_ground_01":{"diff":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_diff_1k.jpg","nor":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_nor_gl_1k.jpg","arm":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/forrest_ground_01/forrest_ground_01_arm_1k.jpg"},"bark_brown_02":{"diff":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg","nor":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_nor_gl_1k.jpg","arm":"https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_arm_1k.jpg"}},"hdr":"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/forest_slope_2k.hdr"};
 const LANE_W = 1.3;
 const IS_TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const IS_MOBILE = IS_TOUCH && Math.min(screen.width,screen.height) < 900;
@@ -336,16 +336,16 @@ function ouch(kind){
 // ================== 3D DÜNYA ==================
 const renderer = new THREE.WebGLRenderer({canvas:$('gl'), antialias:!IS_MOBILE, powerPreference:'high-performance'});
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.82;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const FOG = new THREE.Color(0x7f9478);
-scene.fog = new THREE.FogExp2(FOG, 0.024);
+const FOG = new THREE.Color(0x9fb39a);
+scene.fog = new THREE.FogExp2(FOG, 0.017);
 scene.background = FOG.clone();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 300);
-scene.add(new THREE.HemisphereLight(0xe6f2dc, 0x2b3a1f, 0.55));
-const sun = new THREE.DirectionalLight(0xfff0d2, 2.6);
-sun.position.set(7,18,6); sun.target.position.set(0,0,-14); scene.add(sun, sun.target);
+scene.add(new THREE.HemisphereLight(0xd8ecd0, 0x2b3a1f, 0.7));
+const sun = new THREE.DirectionalLight(0xfff2d6, 4.2);
+sun.position.set(5,24,-6); sun.target.position.set(0,0,-14); scene.add(sun, sun.target);
 sun.castShadow = true; sun.shadow.mapSize.set(IS_MOBILE?1024:2048, IS_MOBILE?1024:2048);
 Object.assign(sun.shadow.camera, {left:-16, right:16, top:32, bottom:-32, near:1, far:70});
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
@@ -387,14 +387,24 @@ new RGBELoader(manager).load(ASSETS.hdr, t=>{
 
 // yol ve orman zemini (doku kaydırılarak sonsuz)
 const PATH_LEN = 240;
-const pathMat = pbr('mossy_cobblestone', 2.2, PATH_LEN/2);
-const path = new THREE.Mesh(new THREE.PlaneGeometry(4.4, PATH_LEN), pathMat);
-path.rotation.x = -Math.PI/2; path.position.set(0, 0.01, -PATH_LEN/2+12); path.receiveShadow = true; scene.add(path);
-const groundMat = pbr('forest_leaves_02', 30, PATH_LEN/3);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, PATH_LEN), groundMat);
+// patika kenarlarını yosunla yumuşak karıştıran saydamlık dokusu
+const edgeC=document.createElement('canvas'); edgeC.width=128; edgeC.height=512;
+{ const g=edgeC.getContext('2d'); const img=g.createImageData(128,512);
+  for(let y=0;y<512;y++){ const wob=Math.sin(y*0.05)*6+Math.sin(y*0.13+1)*4+Math.sin(y*0.31)*2;
+    for(let x=0;x<128;x++){ const dx=Math.abs(x-64)+wob*(x<64?1:-1)*0.6; let a=1-Math.min(1,Math.max(0,(dx-40)/22)); a*= 0.85+Math.random()*0.15; const i=(y*128+x)*4; img.data[i]=img.data[i+1]=img.data[i+2]=Math.round(a*255); img.data[i+3]=255; } }
+  g.putImageData(img,0,0); }
+const edgeTex=new THREE.CanvasTexture(edgeC); edgeTex.wrapT=THREE.RepeatWrapping; edgeTex.repeat.set(1,PATH_LEN/16);
+const pathMat = pbr('gravel_ground_01', 2.5, PATH_LEN/2, {color:0xd2c6b2, alphaMap:edgeTex, transparent:true, depthWrite:false});
+const path = new THREE.Mesh(new THREE.PlaneGeometry(5.6, PATH_LEN), pathMat);
+path.rotation.x = -Math.PI/2; path.position.set(0, 0.012, -PATH_LEN/2+12); path.receiveShadow = true; path.renderOrder=1; scene.add(path);
+const groundMat = pbr('forrest_ground_01', 32, PATH_LEN/2.8, {color:0x9cc276});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, PATH_LEN), groundMat);
 ground.rotation.x = -Math.PI/2; ground.position.set(0, -0.01, -PATH_LEN/2+12); ground.receiveShadow = true; scene.add(ground);
-const scrollMats = [[pathMat,2],[groundMat,3]];
-function scrollTex(mv){ for(const [m,tile] of scrollMats){ for(const k of ['map','normalMap','aoMap']){ if(m[k]) m[k].offset.y += mv/tile; } } }
+const scrollMats = [[pathMat,2],[groundMat,2.8]];
+function scrollTex(mv){
+  for(const [m,tile] of scrollMats){ for(const k of ['map','normalMap','aoMap']){ if(m[k]) m[k].offset.y += mv/tile; } }
+  edgeTex.offset.y += mv/16;
+}
 
 // tekrar eden dekor (instanced)
 const FAR = 150, NEAR = 8;
@@ -407,7 +417,7 @@ class Scatter {
   move(mv){ for(const it of this.items){ it.z+=mv; if(it.z>NEAR){ this.place(it, it.z-(FAR+NEAR)); } } this.update(); }
   update(){
     this.items.forEach((it,i)=>{
-      dummy.position.set(it.x, it.y||0, it.z); dummy.rotation.set(0, it.ry||0, it.rz||0); dummy.scale.set(it.sx, it.sy, it.sz); dummy.updateMatrix();
+      dummy.position.set(it.x, it.y||0, it.z); dummy.rotation.set(it.rx||0, it.ry||0, it.rz||0); dummy.scale.set(it.sx, it.sy, it.sz); dummy.updateMatrix();
       this.meshes.forEach((im,j)=>{ const p=this.parts[j]; if(p.local){ _m.multiplyMatrices(dummy.matrix, p.local); im.setMatrixAt(i,_m); } else im.setMatrixAt(i,dummy.matrix); });
     });
     this.meshes.forEach(im=>im.instanceMatrix.needsUpdate=true);
@@ -415,42 +425,36 @@ class Scatter {
 }
 const _m = new THREE.Matrix4();
 const scatters = [];
+const arches = [];
+function partsOf(g){ g.updateMatrixWorld(true); const parts=[]; g.traverse(c=>{ if(c.isMesh){ parts.push({geo:c.geometry, mat:c.material, local:c.matrixWorld.clone()}); } }); return parts; }
 
-// tapınak duvarı blokları
-const stoneMat = pbr('mossy_sandstone', 1, 1);
-const blockGeo = new THREE.BoxGeometry(0.7, 1, 1.85);
-for(const side of [-1,1]){
-  scatters.push(new Scatter([{geo:blockGeo, mat:stoneMat}], 85, (it,z)=>{
-    it.z=z; it.x=side*rnd(2.55,2.7); const gone=Math.random()<0.12; const h=gone?0.001:rnd(0.55,1.35);
-    it.sx=gone?0.001:1; it.sy=h; it.sz=gone?0.001:1; it.y=h/2-0.05; it.ry=rnd(-0.06,0.06);
-  }));
-}
-// ağaç gövdeleri
-const barkMat = pbr('bark_brown_02', 2, 7);
-const trunkGeo = new THREE.CylinderGeometry(0.42, 0.6, 1, 14, 1);
+// yaşlı iğne yapraklı ağaç gövdeleri (yosunlu kabuk)
+const barkMat = pbr('bark_brown_02', 2, 9);
+const trunkGeo = new THREE.CylinderGeometry(0.4, 0.62, 1, 16, 1);
+const flareGeo = new THREE.CylinderGeometry(0.62, 1.05, 1, 16, 1);
 for(const side of [-1,1]){
   scatters.push(new Scatter([{geo:trunkGeo, mat:barkMat}], IS_MOBILE?45:65, (it,z)=>{
-    it.z=z+rnd(-1.5,1.5); it.x=side*rnd(4.2,18); const r=rnd(0.7,1.6), h=rnd(16,24);
-    it.sx=r; it.sz=r; it.sy=h; it.y=h/2-0.2; it.ry=rnd(0,6.28);
+    it.z=z+rnd(-1.5,1.5); const near=Math.random()<0.15; it.x=side*(near?rnd(3.8,6):rnd(6,24)); const r=rnd(0.7,1.9), h=rnd(22,32);
+    it.sx=r; it.sz=r; it.sy=h; it.y=h/2-0.1; it.ry=rnd(0,6.28); it.rx=rnd(-0.015,0.015); it.rz=rnd(-0.015,0.015);
   }));
 }
-// tapınak kemerleri
-const arches = [];
-function makeArch(){
-  const g=new THREE.Group();
-  const pm=pbr('mossy_sandstone',1,3), lm=pbr('mossy_sandstone',4,1);
-  const p1=new THREE.Mesh(new THREE.BoxGeometry(0.9,4.2,0.9),pm); p1.position.set(-2.9,2.1,0);
-  const p2=p1.clone(); p2.position.x=2.9;
-  const l=new THREE.Mesh(new THREE.BoxGeometry(7,0.8,1.1),lm); l.position.y=4.5;
-  const cap=new THREE.Mesh(new THREE.BoxGeometry(6.2,0.45,0.9),lm); cap.position.y=5.1;
-  g.add(p1,p2,l,cap); shadowAll(g); scene.add(g); return g;
-}
-for(let i=0;i<4;i++){ const a=makeArch(); a.position.z=-20-i*40; arches.push(a); }
+// benekli güneş ışığı: tepedeki yaprak örtüsünün gölgesi
+const canC=document.createElement('canvas'); canC.width=canC.height=512;
+{ const g=canC.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,512,512); g.fillStyle='#000';
+  for(let i=0;i<170;i++){ const x=Math.random()*512, y=Math.random()*512, r=rnd(6,34); g.beginPath(); g.ellipse(x,y,r,r*rnd(0.5,1),rnd(0,3),0,Math.PI*2); g.fill();
+    for(const dx of [-512,512]) { g.beginPath(); g.ellipse(x+dx,y,r,r*0.8,0,0,Math.PI*2); g.fill(); } } }
+const canTex=new THREE.CanvasTexture(canC); canTex.wrapS=canTex.wrapT=THREE.RepeatWrapping; canTex.repeat.set(3,6);
+const canopy=new THREE.Mesh(new THREE.PlaneGeometry(60,120), new THREE.MeshBasicMaterial({colorWrite:false, depthWrite:false}));
+canopy.rotation.x=-Math.PI/2; canopy.position.set(0,14,-40); canopy.castShadow=true;
+canopy.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, alphaMap:canTex, alphaTest:0.5, side:THREE.DoubleSide});
+canopy.customDepthMaterial.alphaMap=canTex;
+scene.add(canopy);
+Object.assign(sun.shadow.camera, {left:-18, right:18, top:40, bottom:-40, near:1, far:90}); sun.shadow.camera.updateProjectionMatrix();
+const canScroll = mv => { canTex.offset.y += mv/(120/6); };
 
 // modeller
 const T = {};
 function loadModel(key){ return new Promise(res=>{ gltfLoader.load(ASSETS.models[key].url, g=>res(g.scene), undefined, ()=>res(null)); }); }
-function fitRock(r){ const g=fit(r,'y',1.15); const s=new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()); if(s.x>1.3){ const k=1.3/s.x; g.children[0].scale.x*=k; g.children[0].scale.z*=k; } return g; }
 function fit(root, axis, size){
   const g=new THREE.Group(); g.add(root);
   let b=new THREE.Box3().setFromObject(g), s=b.getSize(new THREE.Vector3());
@@ -461,24 +465,32 @@ function fit(root, axis, size){
   return g;
 }
 const assetsReady = (async ()=>{
-  const [rock, log, log2, fern] = await Promise.all(['boulder_01','dead_tree_trunk','dead_tree_trunk_02','fern_02'].map(loadModel));
-  const rockMat = new THREE.MeshStandardMaterial({color:0x777468, roughness:0.95});
-  T.rock = rock ? fitRock(rock) : fit(new THREE.Mesh(new THREE.DodecahedronGeometry(0.6,1), rockMat),'x',1.15);
-  T.log = log ? fit(log,'x',4.7) : fit(new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,4.7,16).rotateZ(Math.PI/2), barkMat),'x',4.7);
-  T.log2 = log2 ? fit(log2,'x',5.6) : fit(new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.45,5.6,16).rotateZ(Math.PI/2), barkMat),'x',5.6);
-  for(const k of ['rock','log','log2']) shadowAll(T[k]);
-  // eğreltiotu örtüsü
+  const [log, log2, fern, rockset, shrub, stump] = await Promise.all(['dead_tree_trunk','dead_tree_trunk_02','fern_02','rock_moss_set_01','shrub_02','tree_stump_01'].map(loadModel));
+  const rockMat = new THREE.MeshStandardMaterial({color:0x7a7a66, roughness:0.95});
+  T.rocks=[];
+  if(rockset){ rockset.updateMatrixWorld(true); rockset.traverse(c=>{ if(c.isMesh){ const m=c.clone(); m.geometry=c.geometry; m.position.set(0,0,0); m.rotation.set(0,0,0); m.scale.set(1,1,1); m.geometry.computeBoundingBox(); const r=fit(m,'y',1.15); const s=new THREE.Box3().setFromObject(r).getSize(new THREE.Vector3()); if(s.x>1.35){ m.scale.x*=1.35/s.x; m.scale.z*=1.35/s.x; } const r2=fit(m.parent.remove(m)&&m,'y',1.15); shadowAll(r2); T.rocks.push(r2); } }); }
+  if(!T.rocks.length) T.rocks.push(fit(new THREE.Mesh(new THREE.DodecahedronGeometry(0.6,1), rockMat),'y',1.15));
+  T.log = log ? fit(log,'x',4.9) : fit(new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,4.9,16).rotateZ(Math.PI/2), barkMat),'x',4.9);
+  T.log2 = log2 ? fit(log2,'x',6) : fit(new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.45,6,16).rotateZ(Math.PI/2), barkMat),'x',6);
+  shadowAll(T.log); shadowAll(T.log2);
+  // eğreltiotları (sık)
   if(fern){
     const fg=fit(fern,'y',1); fg.updateMatrixWorld(true);
     const parts=[]; fg.traverse(c=>{ if(c.isMesh){ c.material.side=THREE.DoubleSide; parts.push({geo:c.geometry, mat:c.material, local:c.matrixWorld.clone(), cast:false}); } });
-    for(const side of [-1,1]){
-      scatters.push(new Scatter(parts, IS_MOBILE?40:70, (it,z)=>{ it.z=z+rnd(-1,1); it.x=side*rnd(3.0,10); const s=rnd(0.6,1.25); it.sx=s; it.sy=s; it.sz=s; it.ry=rnd(0,6.28); it.y=0; }));
-    }
+    for(const side of [-1,1]) scatters.push(new Scatter(parts, IS_MOBILE?55:110, (it,z)=>{ it.z=z+rnd(-1,1); const nr=Math.random()<0.35; it.x=side*(nr?rnd(3.1,4):rnd(4,13)); const s=nr?rnd(0.45,0.8):rnd(0.7,1.4); it.sx=s; it.sy=s; it.sz=s; it.ry=rnd(0,6.28); it.y=0; }));
   }
-  // yol kenarında birkaç kaya
+  // çalılar
+  if(shrub){ const sp=partsOf(fit(shrub,'y',1.4)); sp.forEach(p=>{ p.mat.side=THREE.DoubleSide; p.cast=false; });
+    for(const side of [-1,1]) scatters.push(new Scatter(sp, IS_MOBILE?10:20, (it,z)=>{ it.z=z+rnd(-3,3); it.x=side*rnd(3.4,14); const s=rnd(0.6,1.4); it.sx=s; it.sy=s; it.sz=s; it.ry=rnd(0,6.28); it.y=0; })); }
+  // kütükler
+  if(stump){ const sp=partsOf(fit(stump,'y',0.9));
+    for(const side of [-1,1]) scatters.push(new Scatter(sp, IS_MOBILE?4:7, (it,z)=>{ it.z=z+rnd(-8,8); it.x=side*rnd(3.2,10); const s=rnd(0.8,1.6); it.sx=s; it.sy=s; it.sz=s; it.ry=rnd(0,6.28); it.y=0; })); }
+  // yosunlu kayalar ve devrik ağaçlar
   for(const side of [-1,1]){
-    const parts=[]; T.rock.updateMatrixWorld(true); T.rock.traverse(c=>{ if(c.isMesh) parts.push({geo:c.geometry, mat:c.material, local:c.matrixWorld.clone()}); });
-    scatters.push(new Scatter(parts, 5, (it,z)=>{ it.z=z+rnd(-6,6); it.x=side*rnd(3.4,7); const s=rnd(0.8,1.8); it.sx=s; it.sy=s*rnd(0.6,1); it.sz=s; it.ry=rnd(0,6.28); it.y=0; }));
+    const rp=partsOf(T.rocks[Math.floor(Math.random()*T.rocks.length)]);
+    scatters.push(new Scatter(rp, IS_MOBILE?5:9, (it,z)=>{ it.z=z+rnd(-6,6); it.x=side*rnd(3.1,9); const s=rnd(0.6,2); it.sx=s; it.sy=s*rnd(0.5,0.9); it.sz=s; it.ry=rnd(0,6.28); it.y=-0.1; }));
+    const lp=partsOf(T.log);
+    scatters.push(new Scatter(lp, IS_MOBILE?2:4, (it,z)=>{ it.z=z+rnd(-10,10); it.x=side*rnd(5,10); const s=rnd(0.9,1.6); it.sx=s; it.sy=s*1.8; it.sz=s*1.8; it.ry=rnd(0.4,1.2)*(Math.random()<.5?1:-1); it.y=0; }));
   }
 })();
 
@@ -491,26 +503,28 @@ const gateTexCache = {};
 function gateTex(pose, ok){
   const key=pose+(ok?'1':'0'); if(gateTexCache[key]) return gateTexCache[key];
   const c=document.createElement('canvas'); c.width=512; c.height=320; const g=c.getContext('2d');
-  g.fillStyle = ok ? 'rgba(255,205,60,0.9)' : 'rgba(150,255,40,0.85)'; g.fillRect(0,0,512,320);
+  g.fillStyle = ok ? 'rgba(255,205,60,0.9)' : 'rgba(150,255,40,0.82)'; g.fillRect(0,0,512,320);
   g.strokeStyle='rgba(255,255,255,.9)'; g.lineWidth=10; g.strokeRect(5,5,502,310);
   drawPoseFigure(256, 300, 270, pose, ok?'#6b4a00':'#0d2a10', g);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; gateTexCache[key]=t; return t;
 }
+const postGeo=new THREE.CylinderGeometry(0.16,0.2,1,12);
+function woodPost(x,h,g){ const p=new THREE.Mesh(postGeo,barkMat); p.scale.y=h; p.position.set(x,h/2,0); shadowAll(p); g.add(p); return p; }
+function rockClone(){ const r=T.rocks[Math.floor(Math.random()*T.rocks.length)].clone(); r.rotation.y=rnd(0,6.28); return r; }
 
 // engel görselleri
 function buildMesh(o){
   const g=new THREE.Group();
-  if(o.type==='rock'){ for(const l of o.lanes){ const r=T.rock.clone(); r.position.x=l*LANE_W; r.rotation.y=rnd(0,6.28); const s=rnd(0.95,1.1); r.scale.set(s,s*rnd(0.85,1.05),s); g.add(r); } }
-  else if(o.type==='log'){ const l=T.log.clone(); l.scale.set(1,1.7,1.7); l.rotation.y=rnd(-0.08,0.08); g.add(l); }
+  if(o.type==='rock'){ for(const l of o.lanes){ const r=rockClone(); r.position.x=l*LANE_W; const s=rnd(0.95,1.1); r.scale.set(s,s*rnd(0.9,1.05),s); g.add(r); } }
+  else if(o.type==='log'){ const l=T.log.clone(); l.scale.set(1,1.8,1.8); l.rotation.y=rnd(-0.1,0.1); g.add(l); }
   else if(o.type==='branch'){
+    for(const x of [-2.55,2.55]){ const r=rockClone(); r.position.x=x; r.scale.set(0.9,1.05,0.9); g.add(r); }
     const l=T.log2.clone(); l.position.y=1.08; l.rotation.y=rnd(-0.05,0.05); g.add(l);
-    const pm=stoneMat; for(const x of [-2.45,2.45]){ const p=new THREE.Mesh(new THREE.BoxGeometry(0.6,1.5,0.6),pm); p.position.set(x,0.75,0); shadowAll(p); g.add(p); }
   }
   else if(o.type==='gate'){
-    const pm=pbr('mossy_sandstone',1,3);
-    for(const x of [-2.6,2.6]){ const p=new THREE.Mesh(new THREE.BoxGeometry(0.6,3.4,0.6),pm); p.position.set(x,1.7,0); shadowAll(p); g.add(p); }
-    const top=new THREE.Mesh(new THREE.BoxGeometry(5.9,0.5,0.7),pm); top.position.y=3.55; shadowAll(top); g.add(top);
-    const mat=new THREE.MeshBasicMaterial({map:gateTex(o.pose,false), transparent:true, opacity:0.92, side:THREE.DoubleSide, fog:false});
+    woodPost(-2.6,3.4,g); woodPost(2.6,3.4,g);
+    const top=new THREE.Mesh(postGeo,barkMat); top.rotation.z=Math.PI/2; top.scale.y=6; top.position.y=3.45; shadowAll(top); g.add(top);
+    const mat=new THREE.MeshBasicMaterial({map:gateTex(o.pose,false), transparent:true, opacity:0.9, side:THREE.DoubleSide, fog:false});
     const pan=new THREE.Mesh(new THREE.PlaneGeometry(4.6,2.9), mat); pan.position.y=1.75; g.add(pan); o.panel=mat;
   }
   else if(o.type==='coin'){ const c=new THREE.Mesh(coinGeo, coinMat); c.position.set(o.lane*LANE_W, 1.0, 0); c.castShadow=true; g.add(c); o.coin=c; }
@@ -709,7 +723,7 @@ function grassTexture(){
   const c=document.createElement('canvas'); c.width=256; c.height=256; const g=c.getContext('2d');
   for(let i=0;i<70;i++){
     const x=rnd(20,236), hgt=rnd(120,250), bend=rnd(-40,40), w=rnd(3,7);
-    const col=`hsl(${rnd(75,115)},${rnd(35,60)}%,${rnd(18,42)}%)`;
+    const col=`hsl(${rnd(75,110)},${rnd(30,50)}%,${rnd(14,30)}%)`;
     g.strokeStyle=col; g.lineWidth=w; g.lineCap='round';
     g.beginPath(); g.moveTo(x,256); g.quadraticCurveTo(x+bend*0.3,256-hgt*0.6,x+bend,256-hgt); g.stroke();
   }
@@ -719,7 +733,7 @@ const grassMat=new THREE.MeshStandardMaterial({map:grassTexture(), alphaTest:0.4
 const gp1=new THREE.PlaneGeometry(0.9,0.6).translate(0,0.3,0), gp2=gp1.clone().rotateY(Math.PI/2), gp3=gp1.clone().rotateY(Math.PI/4);
 const grassGeo=mergeGeometries([gp1,gp2,gp3]);
 for(const side of [-1,1]){
-  scatters.push(new Scatter([{geo:grassGeo, mat:grassMat, cast:false}], IS_MOBILE?80:170, (it,z)=>{
+  scatters.push(new Scatter([{geo:grassGeo, mat:grassMat, cast:false}], IS_MOBILE?40:80, (it,z)=>{
     it.z=z+rnd(-1,1); const edge=Math.random()<0.3; it.x=side*(edge?rnd(2.15,2.3):rnd(2.95,11)); const s=edge?rnd(0.4,0.7):rnd(0.7,1.5);
     it.sx=s; it.sy=s*rnd(0.8,1.3); it.sz=s; it.ry=rnd(0,6.28); it.y=0;
   }));
@@ -923,7 +937,7 @@ function loop(){
 }
 
 function moveWorld(mv, dt){
-  S.dist+=mv; S.sinceSpawn+=mv; scrollTex(mv);
+  S.dist+=mv; S.sinceSpawn+=mv; scrollTex(mv); canScroll(mv);
   for(const s of scatters) s.move(mv);
   for(const a of arches){ a.position.z+=mv; if(a.position.z>8) a.position.z-=160; }
   for(const o of S.objs){
