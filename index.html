@@ -56,7 +56,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 
 <div id="menu" class="overlay">
   <h1>Orman Koşusu</h1>
-  <p>Kamera hareketlerini görür. Ormandaki tapınak yolunda oyuncun senin yaptığını yapar!</p>
+  <p>Kamera hareketlerini görür. Kamera seni görür ve ormandaki tapınak yolunda koşan oyuncu sen olursun!</p>
   <div class="list">
     <div><b>Yerinde koş</b><br>Dizlerini kaldırdıkça hızlanırsın. Durursan puan kaybedersin.</div>
     <div><b>Zıpla</b><br>Yere devrilmiş ağaç gövdelerinin üstünden atla.</div>
@@ -65,7 +65,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <div><b>Poz ver</b><br>Yeşil kapıdaki şeklin aynısını yap.</div>
     <div><b>Altın topla</b><br>Havada beliren altınlara elinle dokun.</div>
   </div>
-  <div id="heroRow"><span>Oyuncunu seç:</span>
+  <div id="heroRow"><span>Kamerasız denemede oyuncu:</span>
     <button class="hero" data-hero="girl"><svg viewBox="0 0 60 70" width="54" height="63"><circle cx="30" cy="20" r="12" fill="#eab995"/><path d="M17 20a13 13 0 0 1 26 0c0-4-4-12-13-12s-13 8-13 12z" fill="#6b3a1c"/><path d="M41 18c6 2 7 12 3 17" stroke="#6b3a1c" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="25" cy="21" r="1.6" fill="#1b120c"/><circle cx="35" cy="21" r="1.6" fill="#1b120c"/><path d="M18 62l4-26h16l4 26z" fill="#e0559a"/><path d="M16 62h28l-4-10H20z" fill="#6a3fa0"/></svg>Kız</button>
     <button class="hero" data-hero="boy"><svg viewBox="0 0 60 70" width="54" height="63"><circle cx="30" cy="20" r="12" fill="#eab995"/><path d="M17 19a13 13 0 0 1 26 0c-3-3-8-4-13-4s-10 1-13 4z" fill="#2a1a0f"/><circle cx="25" cy="21" r="1.6" fill="#1b120c"/><circle cx="35" cy="21" r="1.6" fill="#1b120c"/><rect x="19" y="35" width="22" height="18" rx="5" fill="#2e74d8"/><rect x="19" y="44" width="22" height="4" fill="#f2c230"/><rect x="20" y="53" width="20" height="9" rx="2" fill="#3d4a57"/></svg>Erkek</button>
   </div>
@@ -99,6 +99,12 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ================== AYARLAR ==================
 const ROUND_SEC = 180;
@@ -127,7 +133,7 @@ let best = 0; try{ best = +localStorage.getItem('ormanKosusuBest')||0 }catch(e){
 
 // ================== SES ==================
 let AC = null;
-function audioInit(){ try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); AC.resume(); }catch(e){} }
+function audioInit(){ try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); AC.resume(); if(typeof ambience==='function') ambience(); }catch(e){} }
 function tone(f, dur=0.12, type='sine', vol=0.15, when=0, slide=0){
   if(!AC) return; const t=AC.currentTime+when; const o=AC.createOscillator(), g=AC.createGain();
   o.type=type; o.frequency.setValueAtTime(f,t); if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+dur);
@@ -267,12 +273,12 @@ function triggerJump(t){ body.jumpUntil = t + 0.85; if(S.mode==='play') sfx.jump
 
 async function initCam(){
   $('loadMsg').textContent = 'Kamera açılıyor. Tarayıcı izin isterse "İzin ver" seçeneğine tıklayın.';
-  const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user',frameRate:{ideal:30}},audio:false});
+  const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:IS_MOBILE?640:960},height:{ideal:IS_MOBILE?480:540},facingMode:'user',frameRate:{ideal:30}},audio:false});
   video.srcObject = stream; await video.play();
   $('loadMsg').textContent = 'Hareket algılama yükleniyor (ilk açılışta birkaç saniye sürebilir)...';
   const vision = await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/vision_bundle.mjs`);
   const fileset = await vision.FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/wasm`);
-  const opts = d => ({baseOptions:{modelAssetPath:MODEL_URL, delegate:d}, runningMode:'VIDEO', numPoses:1,
+  const opts = d => ({baseOptions:{modelAssetPath:MODEL_URL, delegate:d}, runningMode:'VIDEO', numPoses:1, outputSegmentationMasks:true,
     minPoseDetectionConfidence:0.5, minPosePresenceConfidence:0.5, minTrackingConfidence:0.5});
   try{ landmarker = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); }
   catch(e){ landmarker = await vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); }
@@ -282,6 +288,8 @@ function detect(){
   if(!landmarker || video.readyState<2) return;
   if(video.currentTime===lastVT) return; lastVT = video.currentTime;
   let res; try{ res = landmarker.detectForVideo(video, performance.now()); }catch(e){ return; }
+  const mk = res && res.segmentationMasks && res.segmentationMasks[0];
+  if(mk){ try{ updateCutout(mk); }catch(e){ console.warn(e); } try{ mk.close(); }catch(e){} }
   const lm = res && res.landmarks && res.landmarks[0];
   latestLm = lm || null;
   if(lm) processLandmarks(lm, now()); else body.cur=null;
@@ -328,11 +336,11 @@ function ouch(kind){
 // ================== 3D DÜNYA ==================
 const renderer = new THREE.WebGLRenderer({canvas:$('gl'), antialias:!IS_MOBILE, powerPreference:'high-performance'});
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const FOG = new THREE.Color(0x7f9478);
-scene.fog = new THREE.FogExp2(FOG, 0.021);
+scene.fog = new THREE.FogExp2(FOG, 0.024);
 scene.background = FOG.clone();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 300);
 scene.add(new THREE.HemisphereLight(0xe6f2dc, 0x2b3a1f, 0.55));
@@ -399,7 +407,7 @@ class Scatter {
   move(mv){ for(const it of this.items){ it.z+=mv; if(it.z>NEAR){ this.place(it, it.z-(FAR+NEAR)); } } this.update(); }
   update(){
     this.items.forEach((it,i)=>{
-      dummy.position.set(it.x, it.y||0, it.z); dummy.rotation.set(0, it.ry||0, 0); dummy.scale.set(it.sx, it.sy, it.sz); dummy.updateMatrix();
+      dummy.position.set(it.x, it.y||0, it.z); dummy.rotation.set(0, it.ry||0, it.rz||0); dummy.scale.set(it.sx, it.sy, it.sz); dummy.updateMatrix();
       this.meshes.forEach((im,j)=>{ const p=this.parts[j]; if(p.local){ _m.multiplyMatrices(dummy.matrix, p.local); im.setMatrixAt(i,_m); } else im.setMatrixAt(i,dummy.matrix); });
     });
     this.meshes.forEach(im=>im.instanceMatrix.needsUpdate=true);
@@ -421,7 +429,7 @@ for(const side of [-1,1]){
 const barkMat = pbr('bark_brown_02', 2, 7);
 const trunkGeo = new THREE.CylinderGeometry(0.42, 0.6, 1, 14, 1);
 for(const side of [-1,1]){
-  scatters.push(new Scatter([{geo:trunkGeo, mat:barkMat}], 45, (it,z)=>{
+  scatters.push(new Scatter([{geo:trunkGeo, mat:barkMat}], IS_MOBILE?45:65, (it,z)=>{
     it.z=z+rnd(-1.5,1.5); it.x=side*rnd(4.2,18); const r=rnd(0.7,1.6), h=rnd(16,24);
     it.sx=r; it.sz=r; it.sy=h; it.y=h/2-0.2; it.ry=rnd(0,6.28);
   }));
@@ -637,6 +645,155 @@ function updateCamera(dt){
   camera.lookAt(cam.x*0.9+sx, 0.95, -9);
 }
 
+// ================== GERÇEK OYUNCU (kameradaki çocuk) ==================
+const segC=document.createElement('canvas'), segX=segC.getContext('2d');
+const cutC=document.createElement('canvas'); cutC.width=IS_MOBILE?300:420; cutC.height=Math.round(cutC.width*1.25);
+const cutX=cutC.getContext('2d');
+let segImg=null, cutReady=false;
+const cutTex=new THREE.CanvasTexture(cutC); cutTex.colorSpace=THREE.SRGBColorSpace;
+const PH=1.5, PW=PH*cutC.width/cutC.height;
+const cutMat=new THREE.MeshBasicMaterial({map:cutTex, transparent:true, alphaTest:0.04, side:THREE.DoubleSide, toneMapped:false, fog:false});
+const cutMesh=new THREE.Mesh(new THREE.PlaneGeometry(PW,PH), cutMat);
+cutMesh.position.set(0,PH/2,0); cutMesh.castShadow=true;
+cutMesh.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, map:cutTex, alphaTest:0.5});
+cutMesh.visible=false; scene.add(cutMesh);
+const blobTexC=document.createElement('canvas'); blobTexC.width=blobTexC.height=128;
+{ const g=blobTexC.getContext('2d'); const r=g.createRadialGradient(64,64,4,64,64,62); r.addColorStop(0,'rgba(0,0,0,.55)'); r.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=r; g.fillRect(0,0,128,128); }
+const blob=new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.55), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(blobTexC), transparent:true, depthWrite:false}));
+blob.rotation.x=-Math.PI/2; blob.position.y=0.02; blob.visible=false; scene.add(blob);
+function updateCutout(mask){
+  const B=body.base; if(!B || !body.cur) return;
+  const w=mask.width, h=mask.height;
+  if(segC.width!==w || segC.height!==h){ segC.width=w; segC.height=h; segImg=segX.createImageData(w,h); }
+  const f=mask.getAsFloat32Array(), d=segImg.data;
+  for(let i=0,j=3;i<f.length;i++,j+=4){ const a=f[i]; d[j]= a<0.2?0 : a>0.8?255 : ((a-0.2)/0.6)*255; }
+  segX.putImageData(segImg,0,0);
+  const vw=video.videoWidth, vh=video.videoHeight; if(!vw) return;
+  const top=B.shY-1.15*B.torso, bot=B.hipY+2.0*B.torso;
+  const ch=(bot-top)*vh, cw=ch*cutC.width/cutC.height;
+  const rawX=(1-body.cur.hipX)*vw, sx=rawX-cw/2, sy=top*vh;
+  cutX.setTransform(1,0,0,1,0,0); cutX.globalCompositeOperation='source-over';
+  cutX.clearRect(0,0,cutC.width,cutC.height);
+  cutX.setTransform(-1,0,0,1,cutC.width,0);
+  cutX.drawImage(video, sx,sy,cw,ch, 0,0,cutC.width,cutC.height);
+  cutX.globalCompositeOperation='destination-in';
+  cutX.drawImage(segC, sx*w/vw, sy*h/vh, cw*w/vw, ch*h/vh, 0,0,cutC.width,cutC.height);
+  cutX.setTransform(1,0,0,1,0,0); cutX.globalCompositeOperation='source-over';
+  cutTex.needsUpdate=true; cutReady=true;
+}
+function updatePlayerView(dt){
+  const real = !S.keyboard && cutReady && (S.mode==='play'||S.mode==='paused'||S.mode==='count');
+  cutMesh.visible=real; blob.visible=real;
+  if(kid) kid.root.visible = !real && S.mode!=='calib';
+  if(real){
+    const tx=(S.mode==='play'||S.mode==='paused')?S.px*LANE_W:0;
+    cutMesh.position.x += (tx-cutMesh.position.x)*Math.min(1,dt*12);
+    blob.position.x=cutMesh.position.x;
+    cutMesh.lookAt(camera.position.x, cutMesh.position.y, camera.position.z);
+    const hit=S.hitFlash>0.2; cutMat.color.setRGB(1, hit?0.6:1, hit?0.6:1);
+  }
+}
+
+// ================== BELGESEL GÖRÜNÜMÜ ==================
+// ışık huzmeleri
+const rayC=document.createElement('canvas'); rayC.width=64; rayC.height=256;
+{ const g=rayC.getContext('2d'); const v=g.createLinearGradient(0,0,0,256); v.addColorStop(0,'rgba(255,240,200,0)'); v.addColorStop(0.25,'rgba(255,240,200,.9)'); v.addColorStop(1,'rgba(255,240,200,0)');
+  g.fillStyle=v; g.fillRect(0,0,64,256); g.globalCompositeOperation='destination-in'; const hgr=g.createLinearGradient(0,0,64,0); hgr.addColorStop(0,'rgba(0,0,0,0)'); hgr.addColorStop(0.5,'rgba(0,0,0,1)'); hgr.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=hgr; g.fillRect(0,0,64,256); }
+const rayMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(rayC), color:0xffe6b0, transparent:true, opacity:0.16, blending:THREE.AdditiveBlending, depthWrite:false, fog:false, side:THREE.DoubleSide});
+const rayGeo=new THREE.PlaneGeometry(1,1).translate(0,0.5,0);
+scatters.push(new Scatter([{geo:rayGeo, mat:rayMat, cast:false}], IS_MOBILE?10:16, (it,z)=>{
+  it.z=z+rnd(-4,4); it.x=rnd(-9,9); it.y=-0.5; it.sx=rnd(0.8,2.6); it.sy=rnd(14,22); it.sz=1; it.ry=rnd(-0.3,0.3); it.rz=-0.38;
+}));
+// ot öbekleri
+function grassTexture(){
+  const c=document.createElement('canvas'); c.width=256; c.height=256; const g=c.getContext('2d');
+  for(let i=0;i<70;i++){
+    const x=rnd(20,236), hgt=rnd(120,250), bend=rnd(-40,40), w=rnd(3,7);
+    const col=`hsl(${rnd(75,115)},${rnd(35,60)}%,${rnd(18,42)}%)`;
+    g.strokeStyle=col; g.lineWidth=w; g.lineCap='round';
+    g.beginPath(); g.moveTo(x,256); g.quadraticCurveTo(x+bend*0.3,256-hgt*0.6,x+bend,256-hgt); g.stroke();
+  }
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+const grassMat=new THREE.MeshStandardMaterial({map:grassTexture(), alphaTest:0.4, side:THREE.DoubleSide, roughness:0.9});
+const gp1=new THREE.PlaneGeometry(0.9,0.6).translate(0,0.3,0), gp2=gp1.clone().rotateY(Math.PI/2), gp3=gp1.clone().rotateY(Math.PI/4);
+const grassGeo=mergeGeometries([gp1,gp2,gp3]);
+for(const side of [-1,1]){
+  scatters.push(new Scatter([{geo:grassGeo, mat:grassMat, cast:false}], IS_MOBILE?80:170, (it,z)=>{
+    it.z=z+rnd(-1,1); const edge=Math.random()<0.3; it.x=side*(edge?rnd(2.15,2.3):rnd(2.95,11)); const s=edge?rnd(0.4,0.7):rnd(0.7,1.5);
+    it.sx=s; it.sy=s*rnd(0.8,1.3); it.sz=s; it.ry=rnd(0,6.28); it.y=0;
+  }));
+}
+// düşen yapraklar ve ışıkta uçuşan toz
+function spriteTex(draw){ const c=document.createElement('canvas'); c.width=c.height=64; draw(c.getContext('2d')); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; }
+const leafTex=spriteTex(g=>{ g.fillStyle='#fff'; g.beginPath(); g.ellipse(32,32,13,26,0.5,0,Math.PI*2); g.fill(); });
+const dustTex=spriteTex(g=>{ const r=g.createRadialGradient(32,32,0,32,32,30); r.addColorStop(0,'rgba(255,255,255,1)'); r.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=r; g.fillRect(0,0,64,64); });
+function makeParticles(n, tex, size, colors, additive){
+  const pos=new Float32Array(n*3), col=new Float32Array(n*3), vel=[];
+  for(let i=0;i<n;i++){ pos[i*3]=rnd(-8,8); pos[i*3+1]=rnd(0,9); pos[i*3+2]=rnd(-40,6);
+    const c=new THREE.Color(colors[Math.floor(Math.random()*colors.length)]); col.set([c.r,c.g,c.b],i*3); vel.push({sp:rnd(0.3,1), ph:rnd(0,6.28)}); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const m=new THREE.PointsMaterial({size, map:tex, vertexColors:true, transparent:true, depthWrite:false, alphaTest:additive?0:0.3, blending:additive?THREE.AdditiveBlending:THREE.NormalBlending, opacity:additive?0.6:1});
+  const p=new THREE.Points(g,m); p.frustumCulled=false; scene.add(p); return {p,pos,vel,n};
+}
+const leaves=makeParticles(IS_MOBILE?60:130, leafTex, 0.14, [0x8a6a2a,0xa0762c,0x6f7a2a,0x9b4f1e,0x5e7d2c], false);
+const dust=makeParticles(IS_MOBILE?120:260, dustTex, 0.06, [0xfff1c8,0xffe2a0], true);
+function updateParticles(dt, mv){
+  const t=S.t;
+  for(const [P,fall,sway] of [[leaves,0.55,0.9],[dust,0.03,0.25]]){
+    for(let i=0;i<P.n;i++){ const v=P.vel[i], k=i*3;
+      P.pos[k]+=Math.sin(t*v.sp+v.ph)*sway*dt; P.pos[k+1]-=fall*v.sp*dt; P.pos[k+2]+=mv+Math.cos(t*0.7+v.ph)*sway*0.3*dt;
+      if(P.pos[k+1]<0 || P.pos[k+2]>6){ P.pos[k]=rnd(-8,8); P.pos[k+1]=P===leaves?rnd(4,10):rnd(0.3,6); P.pos[k+2]=rnd(-40,-5); }
+    }
+    P.p.geometry.attributes.position.needsUpdate=true;
+  }
+}
+// sinema renk ayarı, ışık parlaması, kenar karartma ve film greni
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+let bloom=null; if(!IS_MOBILE){ bloom=new UnrealBloomPass(new THREE.Vector2(512,512),0.35,0.6,0.82); composer.addPass(bloom); }
+composer.addPass(new OutputPass());
+const gradePass=new ShaderPass({
+  uniforms:{tDiffuse:{value:null}, time:{value:0}, res:{value:new THREE.Vector2(1,1)}},
+  vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader:`uniform sampler2D tDiffuse; uniform float time; uniform vec2 res; varying vec2 vUv;
+  void main(){ vec3 c=texture2D(tDiffuse,vUv).rgb; float l=dot(c,vec3(0.299,0.587,0.114));
+    c=mix(vec3(l),c,1.12); c=(c-0.5)*1.07+0.5;
+    c+=vec3(-0.015,0.008,0.025)*(1.0-l)+vec3(0.035,0.018,-0.025)*l;
+    vec2 d=vUv-0.5; d.x*=res.x/res.y*0.6; c*=1.0-dot(d,d)*0.85;
+    float n=fract(sin(dot(vUv*res+fract(time)*97.0,vec2(12.9898,78.233)))*43758.5453); c+=(n-0.5)*0.03;
+    gl_FragColor=vec4(clamp(c,0.0,1.0),1.0); }`
+});
+composer.addPass(gradePass);
+function resizeComposer(){ composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(W,H); gradePass.uniforms.res.value.set(W,H); }
+addEventListener('resize', resizeComposer); resizeComposer();
+
+// orman sesleri: kuşlar ve rüzgar
+let ambOn=false;
+function ambience(){
+  if(!AC || ambOn) return; ambOn=true;
+  const n=AC.sampleRate*4, buf=AC.createBuffer(1,n,AC.sampleRate), d=buf.getChannelData(0); let last=0;
+  for(let i=0;i<n;i++){ const w=Math.random()*2-1; last=(last+0.02*w)/1.02; d[i]=last*3.5; }
+  const src=AC.createBufferSource(); src.buffer=buf; src.loop=true;
+  const lp=AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=500;
+  const g=AC.createGain(); g.gain.value=0.11; const lfo=AC.createOscillator(); lfo.frequency.value=0.08; const lg=AC.createGain(); lg.gain.value=0.05; lfo.connect(lg).connect(g.gain);
+  src.connect(lp).connect(g).connect(AC.destination); src.start(); lfo.start();
+  const bird=()=>{
+    const t=AC.currentTime, pan=AC.createStereoPanner(); pan.pan.value=rnd(-0.9,0.9); pan.connect(AC.destination);
+    const type=Math.floor(Math.random()*3), base=rnd(2200,4200), vol=rnd(0.015,0.045);
+    const notes = type===0 ? Math.floor(rnd(3,7)) : type===1 ? 1 : 2;
+    for(let i=0;i<notes;i++){
+      const o=AC.createOscillator(), gg=AC.createGain(); o.type='sine'; const st=t+i*(type===2?0.35:0.09), du=type===1?0.5:0.07;
+      const f0 = type===2 ? (i===0?base*0.35:base*0.29) : base*rnd(0.9,1.1);
+      o.frequency.setValueAtTime(f0,st); o.frequency.exponentialRampToValueAtTime(type===1?f0*1.6:f0*rnd(0.7,1.3),st+du);
+      gg.gain.setValueAtTime(0.0001,st); gg.gain.exponentialRampToValueAtTime(vol,st+0.015); gg.gain.exponentialRampToValueAtTime(0.0001,st+du);
+      o.connect(gg).connect(pan); o.start(st); o.stop(st+du+0.02);
+    }
+    setTimeout(bird, rnd(700,3800));
+  };
+  setTimeout(bird, 500);
+}
+
 // ================== OYUN DURUMU ==================
 const S = { mode:'menu', keyboard:false, t:0, score:0, level:1, playTime:0, speed:8, dist:0, sinceSpawn:0,
   objs:[], handCoins:[], nextHandCoin:6, px:0, shake:0, hitFlash:0, popups:[], banner:null, warned:null,
@@ -756,7 +913,10 @@ function loop(){
   if(wantMusic) musicStart(); else musicStop();
   animateKid(dt);
   updateCamera(dt);
-  renderer.render(scene, camera);
+  updatePlayerView(dt);
+  updateParticles(dt, (S.mode==='play'?S.speed:S.mode==='menu'||S.mode==='over'?3:1.5)*dt);
+  gradePass.uniforms.time.value=t;
+  composer.render();
   drawHUD();
   drawCamPreview();
   requestAnimationFrame(loop);
@@ -902,8 +1062,6 @@ function drawArrow(icon,x,y,s){
 function drawHUD(){
   ctx.clearRect(0,0,W,H);
   // hafif kenar karartma (sinematik görünüm)
-  const vg=ctx.createRadialGradient(W/2,H*0.55,Math.min(W,H)*0.35,W/2,H*0.55,Math.max(W,H)*0.75);
-  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,0.45)'); ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
   if(S.hitFlash>0){ const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.25,W/2,H/2,Math.max(W,H)*0.7); g.addColorStop(0,'rgba(162,58,44,0)'); g.addColorStop(1,`rgba(162,58,44,${S.hitFlash*1.1})`); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
   if(IS_TOUCH && H>W && S.mode!=='menu' && S.mode!=='over'){
     ctx.fillStyle='rgba(5,25,15,.92)'; ctx.fillRect(0,0,W,H); const f=Math.max(18,W*0.06);
