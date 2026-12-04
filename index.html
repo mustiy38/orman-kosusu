@@ -34,13 +34,16 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 #loadLine{color:#d7efe6}
 #menuTip{color:#ffe7a3}
 #menuTip:empty{display:none}
+#selRow{display:flex;flex-wrap:wrap;justify-content:center;column-gap:30px}
+#npRow{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0 6px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
 #heroRow{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0 8px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
 .hero{display:flex;flex-direction:column;align-items:center;gap:2px;background:#EAF1EF;color:#134A40;box-shadow:0 4px 0 #8fb3aa;padding:8px 18px;margin:0;border:3px solid transparent;font-size:17px;border-radius:18px}
 .hero.sel{border-color:#ffd34d;background:#fff6d6;box-shadow:0 4px 0 #a87400}
 .list div{font-size:clamp(13px,1.3vw,17px)}
 @media (max-width:700px){.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-height:800px){#genNote{display:none}}
 @media (max-height:760px){h1{font-size:clamp(34px,5vw,60px);margin:0}.list{margin:6px 0}p{margin:3px}}
-@media (max-height:520px){#genNote{display:none}.list div{font-size:12px!important;line-height:1.25}h1{font-size:30px!important}.hero svg{width:38px;height:44px}.hero{padding:4px 12px;font-size:14px}#heroRow{margin:2px 0}}
+@media (max-height:520px){#genNote{display:none}.list div{font-size:12px!important;line-height:1.25}h1{font-size:30px!important}.hero[data-hero] svg{width:38px;height:44px}.hero{padding:4px 12px;font-size:14px}#heroRow{margin:2px 0}#npRow{margin:2px 0}.np svg{width:28px;height:22px}}
 @media (max-height:520px){.list{grid-template-columns:repeat(3,minmax(0,1fr));font-size:13px;margin:6px 0}.list div{padding:6px 10px}h1{font-size:38px}p{font-size:14px;margin:3px}button{font-size:17px;padding:10px 24px;margin:6px}.note{font-size:12px}#cam{width:24vw}}
 </style>
 <script type="importmap">
@@ -65,11 +68,17 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <div><b>Poz ver</b><br>Yeşil kapıdaki şeklin aynısını yap.</div>
     <div><b>Altın topla</b><br>Havada beliren altınlara elinle dokun.</div>
   </div>
+  <div id="selRow">
+  <div id="npRow"><span>Oyuncu sayısı:</span>
+    <button class="hero np" data-np="1"><svg viewBox="0 0 40 40" width="34" height="34"><circle cx="20" cy="11" r="7" fill="#134A40"/><path d="M8 38c0-9 5-15 12-15s12 6 12 15z" fill="#134A40"/></svg>Tek oyuncu</button>
+    <button class="hero np" data-np="2"><svg viewBox="0 0 56 40" width="46" height="34"><circle cx="17" cy="11" r="7" fill="#134A40"/><path d="M5 38c0-9 5-15 12-15s12 6 12 15z" fill="#134A40"/><circle cx="39" cy="11" r="7" fill="#2e74d8"/><path d="M27 38c0-9 5-15 12-15s12 6 12 15z" fill="#2e74d8"/></svg>İki oyuncu</button>
+  </div>
   <div id="heroRow"><span>Kamerasız denemede oyuncu:</span>
     <button class="hero" data-hero="girl"><svg viewBox="0 0 60 70" width="54" height="63"><circle cx="30" cy="20" r="12" fill="#eab995"/><path d="M17 20a13 13 0 0 1 26 0c0-4-4-12-13-12s-13 8-13 12z" fill="#6b3a1c"/><path d="M41 18c6 2 7 12 3 17" stroke="#6b3a1c" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="25" cy="21" r="1.6" fill="#1b120c"/><circle cx="35" cy="21" r="1.6" fill="#1b120c"/><path d="M18 62l4-26h16l4 26z" fill="#e0559a"/><path d="M16 62h28l-4-10H20z" fill="#6a3fa0"/></svg>Kız</button>
     <button class="hero" data-hero="boy"><svg viewBox="0 0 60 70" width="54" height="63"><circle cx="30" cy="20" r="12" fill="#eab995"/><path d="M17 19a13 13 0 0 1 26 0c-3-3-8-4-13-4s-10 1-13 4z" fill="#2a1a0f"/><circle cx="25" cy="21" r="1.6" fill="#1b120c"/><circle cx="35" cy="21" r="1.6" fill="#1b120c"/><rect x="19" y="35" width="22" height="18" rx="5" fill="#2e74d8"/><rect x="19" y="44" width="22" height="4" fill="#f2c230"/><rect x="20" y="53" width="20" height="9" rx="2" fill="#3d4a57"/></svg>Erkek</button>
   </div>
-  <p class="note" id="genNote">Doğru hareket puan kazandırır, yapılmayan hareket puan düşürür. Bir tur 3 dakika sürer. Müziği M tuşuyla açıp kapatabilirsin.<br>Kameradan 2-3 adım uzakta dur, etrafında çarpabileceğin eşya olmasın.</p>
+  </div>
+  <p class="note" id="genNote">İki oyuncuda aynı kameranın karşısında yan yana durulur; her oyuncunun kendi şeridi ve puanı olur. Doğru hareket puan kazandırır, yapılmayan hareket puan düşürür. Bir tur 3 dakika sürer. Müziği M tuşuyla açıp kapatabilirsin.<br>Kameradan 2-3 adım uzakta dur, etrafında çarpabileceğin eşya olmasın.</p>
   <p class="note" id="menuTip"></p>
   <p class="note" id="loadLine">Orman yükleniyor...</p>
   <div>
@@ -211,7 +220,7 @@ const poseLabel = id => (POSES.find(p=>p.id===id)||{}).label||'';
 
 
 // ================== VÜCUT TAKİBİ ==================
-const body = { base:null, cur:null, lane:0, inAir:false, jumpUntil:0, duckUntil:0, ducking:false,
+let body = { base:null, cur:null, lane:0, inAir:false, jumpUntil:0, duckUntil:0, ducking:false,
   kneeSign:0, steps:[], run:0, pose:null, lastSeen:-99, hands:[] };
 let landmarker = null, latestLm = null, lastVT = -1;
 
@@ -224,7 +233,8 @@ function processLandmarks(lm, t){
   body.lastSeen = t;
   const shY=(ls.y+rs.y)/2, hipY=(lh.y+rh.y)/2, hipX=(lh.x+rh.x)/2, shX=(ls.x+rs.x)/2;
   const shW=Math.hypot(ls.x-rs.x, ls.y-rs.y), torso=Math.max(0.05, hipY-shY);
-  body.cur = {shY,hipY,hipX,shX,shW,torso,ls,rs,lw,rw,li,ri,lk,rk,kneesVis: lk.v>.4 && rk.v>.4};
+  const nv=(lm[0].visibility ?? 1), ev=Math.max(lm[2].visibility ?? 1, lm[5].visibility ?? 1);
+  body.cur = {shY,hipY,hipX,shX,shW,torso,ls,rs,lw,rw,li,ri,lk,rk,kneesVis: lk.v>.4 && rk.v>.4, faceV:Math.max(nv,ev), swapped: ls.x > rs.x + 0.01};
   body.hands = [lw,rw,li,ri].filter(p=>p.v>.3);
   const B = body.base; if(!B) return true;
   const T = B.torso;
@@ -271,14 +281,67 @@ function processLandmarks(lm, t){
 
 function triggerJump(t){ body.jumpUntil = t + 0.85; if(S.mode==='play') sfx.jump(); }
 
+// Hareket algılama ayrı bir iş parçacığında (Web Worker) çalışır; oyun görüntüsü takılmaz
+const WORKER_SRC = `
+let lm=null;
+self.onmessage=async (e)=>{
+  const m=e.data;
+  if(m.type==='init'){
+    try{
+      const txt=await (await fetch(m.bundle)).text();
+      const ex={}; (new Function('exports','module',txt))(ex,{exports:ex});
+      const fs=await ex.FilesetResolver.forVisionTasks(m.wasm);
+      const o=d=>({baseOptions:{modelAssetPath:m.model,delegate:d},runningMode:'VIDEO',numPoses:2,outputSegmentationMasks:true,
+        minPoseDetectionConfidence:0.5,minPosePresenceConfidence:0.5,minTrackingConfidence:0.5});
+      try{ lm=await ex.PoseLandmarker.createFromOptions(fs,o('GPU')); }catch(er){ lm=await ex.PoseLandmarker.createFromOptions(fs,o('CPU')); }
+      self.postMessage({type:'ready'});
+    }catch(er){ self.postMessage({type:'error', msg:String(er&&er.message||er)}); }
+    return;
+  }
+  if(m.type==='frame'){
+    const bmp=m.bmp; let res=null;
+    try{ res=lm.detectForVideo(bmp,m.ts); }catch(er){}
+    const masks=(res&&res.segmentationMasks)||[]; const rgbas=[], tr=[]; let mw=0,mh=0;
+    for(let k=0;k<masks.length;k++){ const mk=masks[k];
+      if(m.wantMask){ const f=mk.getAsFloat32Array(); mw=mk.width; mh=mk.height; const rgba=new Uint8ClampedArray(mw*mh*4);
+        for(let i=0,j=3;i<f.length;i++,j+=4){ const a=f[i]; rgba[j]= a<0.2?0 : a>0.8?255 : ((a-0.2)/0.6)*255; } rgbas.push(rgba); tr.push(rgba.buffer); }
+      try{ mk.close(); }catch(er){} }
+    try{ bmp.close(); }catch(er){}
+    const Ls=(res&&res.landmarks)||[];
+    const lms=Ls.map(L=>L.map(p=>({x:p.x,y:p.y,visibility:p.visibility})));
+    self.postMessage({type:'res',lms,rgbas,mw,mh}, tr);
+  }
+};`;
+let poseWorker=null, workerReady=false, workerBusy=false, maskTick=0;
+function startWorker(){
+  return new Promise((resolve,reject)=>{
+    let w; try{ w=new Worker(URL.createObjectURL(new Blob([WORKER_SRC],{type:'text/javascript'}))); }catch(e){ reject(e); return; }
+    const to=setTimeout(()=>{ try{w.terminate();}catch(e){} reject(new Error('worker zaman aşımı')); }, 45000);
+    w.onmessage=e=>{
+      const m=e.data;
+      if(m.type==='ready'){ clearTimeout(to); poseWorker=w; workerReady=true; resolve(); }
+      else if(m.type==='error'){ clearTimeout(to); try{w.terminate();}catch(er){} reject(new Error(m.msg)); }
+      else if(m.type==='res'){ workerBusy=false; onPoseResult(m); }
+    };
+    w.onerror=e=>{ clearTimeout(to); reject(new Error('worker hatası')); };
+    const base=`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
+    w.postMessage({type:'init', bundle:base+'/vision_bundle.cjs', wasm:base+'/wasm', model:MODEL_URL});
+  });
+}
+function onPoseResult(m){
+  handlePoses(m.lms||[], (m.rgbas||[]).map(a=>({rgba:a,w:m.mw,h:m.mh})));
+}
+
 async function initCam(){
   $('loadMsg').textContent = 'Kamera açılıyor. Tarayıcı izin isterse "İzin ver" seçeneğine tıklayın.';
-  const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:IS_MOBILE?640:960},height:{ideal:IS_MOBILE?480:540},facingMode:'user',frameRate:{ideal:30}},audio:false});
+  const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:IS_MOBILE?480:360},facingMode:'user',frameRate:{ideal:30}},audio:false});
   video.srcObject = stream; await video.play();
   $('loadMsg').textContent = 'Hareket algılama yükleniyor (ilk açılışta birkaç saniye sürebilir)...';
+  try{ await startWorker(); landmarker='worker'; return; }
+  catch(e){ console.warn('Worker kullanılamadı, ana iş parçacığında çalışılacak:', e); }
   const vision = await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/vision_bundle.mjs`);
   const fileset = await vision.FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/wasm`);
-  const opts = d => ({baseOptions:{modelAssetPath:MODEL_URL, delegate:d}, runningMode:'VIDEO', numPoses:1, outputSegmentationMasks:true,
+  const opts = d => ({baseOptions:{modelAssetPath:MODEL_URL, delegate:d}, runningMode:'VIDEO', numPoses:2, outputSegmentationMasks:true,
     minPoseDetectionConfidence:0.5, minPosePresenceConfidence:0.5, minTrackingConfidence:0.5});
   try{ landmarker = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); }
   catch(e){ landmarker = await vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); }
@@ -286,15 +349,21 @@ async function initCam(){
 
 function detect(){
   if(!landmarker || video.readyState<2) return;
-  if(video.currentTime===lastVT) return; lastVT = video.currentTime;
+  if(video.currentTime===lastVT) return;
+  if(workerReady){
+    if(workerBusy) return;
+    lastVT = video.currentTime; workerBusy=true;
+    const wantMask = !!body.base && (S.mode==='turn' ? true : (!useBackView() && (maskTick++ % (Q.level>=2?3:2))===0));
+    createImageBitmap(video).then(bmp=>{ poseWorker.postMessage({type:'frame', bmp, ts:performance.now(), wantMask}, [bmp]); }).catch(()=>{ workerBusy=false; });
+    return;
+  }
+  lastVT = video.currentTime;
   let res; try{ res = landmarker.detectForVideo(video, performance.now()); }catch(e){ return; }
-  const mk = res && res.segmentationMasks && res.segmentationMasks[0];
-  if(mk){ try{ updateCutout(mk); }catch(e){ console.warn(e); } try{ mk.close(); }catch(e){} }
-  const lm = res && res.landmarks && res.landmarks[0];
-  latestLm = lm || null;
-  if(lm) processLandmarks(lm, now()); else body.cur=null;
+  const masks=(res&&res.segmentationMasks)||[]; const doMask=(maskTick++ % 2===0);
+  const ms=masks.map(mk=>{ let r=null; if(doMask){ const f=mk.getAsFloat32Array(), rgba=new Uint8ClampedArray(mk.width*mk.height*4);
+    for(let i=0,j=3;i<f.length;i++,j+=4){ const a=f[i]; rgba[j]= a<0.2?0 : a>0.8?255 : ((a-0.2)/0.6)*255; } r={rgba,w:mk.width,h:mk.height}; } try{ mk.close(); }catch(e){} return r; });
+  handlePoses((res&&res.landmarks)||[], ms);
 }
-
 
 
 // ================== ÇARPMA / ACI SESLERİ ==================
@@ -353,7 +422,7 @@ sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
 function resize(){
   DPR = Math.min(2, window.devicePixelRatio||1); W = innerWidth; H = innerHeight;
   hud.width = W*DPR; hud.height = H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
-  renderer.setPixelRatio(Math.min(IS_MOBILE?1.25:1.5, window.devicePixelRatio||1)); renderer.setSize(W,H,false);
+  { const ql=window.__qlevel||0; renderer.setPixelRatio(ql>=3?0.75: ql>=1?1 : Math.min(IS_MOBILE?1.25:1.5, window.devicePixelRatio||1)); } renderer.setSize(W,H,false);
   camera.aspect = W/H; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -410,17 +479,21 @@ function scrollTex(mv){
 const FAR = 150, NEAR = 8;
 const dummy = new THREE.Object3D();
 class Scatter {
-  constructor(parts, count, place){ this.parts=parts; this.items=[]; this.place=place;
-    this.meshes = parts.map(p=>{ const im=new THREE.InstancedMesh(p.geo,p.mat,count); im.castShadow=p.cast!==false; im.receiveShadow=true; im.frustumCulled=false; scene.add(im); return im; });
-    for(let i=0;i<count;i++){ const it={}; place(it, -FAR + (i/count)*(FAR+NEAR)); this.items.push(it); }
-    this.update(); }
-  move(mv){ for(const it of this.items){ it.z+=mv; if(it.z>NEAR){ this.place(it, it.z-(FAR+NEAR)); } } this.update(); }
-  update(){
-    this.items.forEach((it,i)=>{
-      dummy.position.set(it.x, it.y||0, it.z); dummy.rotation.set(it.rx||0, it.ry||0, it.rz||0); dummy.scale.set(it.sx, it.sy, it.sz); dummy.updateMatrix();
-      this.meshes.forEach((im,j)=>{ const p=this.parts[j]; if(p.local){ _m.multiplyMatrices(dummy.matrix, p.local); im.setMatrixAt(i,_m); } else im.setMatrixAt(i,dummy.matrix); });
-    });
-    this.meshes.forEach(im=>im.instanceMatrix.needsUpdate=true);
+  constructor(parts, count, place){ this.parts=parts; this.items=[]; this.place=place; this.off=0;
+    this.group=new THREE.Group(); scene.add(this.group);
+    this.meshes = parts.map(p=>{ const im=new THREE.InstancedMesh(p.geo,p.mat,count); im.castShadow=p.cast!==false; im.receiveShadow=true; im.frustumCulled=false; this.group.add(im); return im; });
+    for(let i=0;i<count;i++){ const it={}; place(it, -FAR + (i/count)*(FAR+NEAR)); this.items.push(it); this.set(i); }
+    this.meshes.forEach(im=>im.instanceMatrix.needsUpdate=true); }
+  set(i){
+    const it=this.items[i];
+    dummy.position.set(it.x, it.y||0, it.z); dummy.rotation.set(it.rx||0, it.ry||0, it.rz||0); dummy.scale.set(it.sx, it.sy, it.sz); dummy.updateMatrix();
+    this.meshes.forEach((im,j)=>{ const p=this.parts[j]; if(p.local){ _m.multiplyMatrices(dummy.matrix, p.local); im.setMatrixAt(i,_m); } else im.setMatrixAt(i,dummy.matrix); });
+  }
+  move(mv){
+    this.off+=mv; this.group.position.z=this.off; let changed=false;
+    for(let i=0;i<this.items.length;i++){ const it=this.items[i];
+      if(it.z+this.off>NEAR){ this.place(it, it.z+this.off-(FAR+NEAR)); it.z-=this.off; this.set(i); changed=true; } }
+    if(changed) this.meshes.forEach(im=>im.instanceMatrix.needsUpdate=true);
   }
 }
 const _m = new THREE.Matrix4();
@@ -515,7 +588,7 @@ function rockClone(){ const r=T.rocks[Math.floor(Math.random()*T.rocks.length)].
 // engel görselleri
 function buildMesh(o){
   const g=new THREE.Group();
-  if(o.type==='rock'){ for(const l of o.lanes){ const r=rockClone(); r.position.x=l*LANE_W; const s=rnd(0.95,1.1); r.scale.set(s,s*rnd(0.9,1.05),s); g.add(r); } }
+  if(o.type==='rock'){ for(const l of o.lanes){ const r=rockClone(); r.position.x=l*laneW(); const s=rnd(0.95,1.1); r.scale.set(s,s*rnd(0.9,1.05),s); g.add(r); } }
   else if(o.type==='log'){ const l=T.log.clone(); l.scale.set(1,1.8,1.8); l.rotation.y=rnd(-0.1,0.1); g.add(l); }
   else if(o.type==='branch'){
     for(const x of [-2.55,2.55]){ const r=rockClone(); r.position.x=x; r.scale.set(0.9,1.05,0.9); g.add(r); }
@@ -527,7 +600,9 @@ function buildMesh(o){
     const mat=new THREE.MeshBasicMaterial({map:gateTex(o.pose,false), transparent:true, opacity:0.9, side:THREE.DoubleSide, fog:false});
     const pan=new THREE.Mesh(new THREE.PlaneGeometry(4.6,2.9), mat); pan.position.y=1.75; g.add(pan); o.panel=mat;
   }
-  else if(o.type==='coin'){ const c=new THREE.Mesh(coinGeo, coinMat); c.position.set(o.lane*LANE_W, 1.0, 0); c.castShadow=true; g.add(c); o.coin=c; }
+  else if(o.type==='coin'){ const c=new THREE.Mesh(coinGeo, coinMat); c.position.set(o.lane*laneW(), 1.0, 0); c.castShadow=true; g.add(c); o.coin=c; }
+  if(NP===2 && !S.keyboard && (o.type==='log'||o.type==='branch'||o.type==='gate')) g.scale.x=0.6;
+  g.position.x = trackX(o.pi||0);
   g.position.z = -o.d; scene.add(g); o.mesh=g;
 }
 
@@ -594,7 +669,7 @@ function setHero(kind){
   heroKind=kind; try{ localStorage.setItem(HERO_KEY,kind); }catch(e){}
   if(kid) scene.remove(kid.root);
   kid=buildKid(kind); scene.add(kid.root);
-  document.querySelectorAll('.hero').forEach(b=>b.classList.toggle('sel', b.dataset.hero===kind));
+  document.querySelectorAll('.hero[data-hero]').forEach(b=>b.classList.toggle('sel', b.dataset.hero===kind));
 }
 const lerp=(a,b,k)=>a+(b-a)*k;
 function animateKid(dt){
@@ -651,25 +726,44 @@ function updateCamera(dt){
   const t=S.t; let jy=0;
   if(t<body.jumpUntil){ const k=1-(body.jumpUntil-t)/0.85; jy=Math.sin(Math.PI*clamp(k,0,1))*0.85; }
   const duck=(t<body.duckUntil||body.ducking) && jy<0.05;
-  const tx=(S.mode==='play'||S.mode==='paused') ? S.px*LANE_W*0.75 : 0;
+  const tx=(players.length<2 && (S.mode==='play'||S.mode==='paused')) ? S.px*LANE_W*0.75 : 0;
   cam.x += (tx-cam.x)*Math.min(1,dt*6);
-  cam.y += ((duck?1.8:2.1)+jy*0.35-cam.y)*Math.min(1,dt*6);
+  const two=players.length===2;
+  cam.y += ((two?2.7:(duck?1.8:2.1))+(two?0:jy*0.35)-cam.y)*Math.min(1,dt*6);
   let sx=0, sy=0; if(S.shake>0){ sx=rnd(-1,1)*S.shake*0.25; sy=rnd(-1,1)*S.shake*0.2; }
-  camera.position.set(cam.x+sx, cam.y+sy, 3.2);
+  camera.position.set(cam.x+sx, cam.y+sy, players.length===2?4.6:3.2);
   camera.lookAt(cam.x*0.9+sx, 0.95, -9);
 }
 
+// ================== OTOMATİK GÖRÜNTÜ KALİTESİ ==================
+// Kare hızı düşükse ayrıntıyı adım adım azaltır, görüntünün takılmasını önler
+const Q={level:0, acc:0, n:0, t0:0};
+function qualityStep(){
+  Q.level++; window.__qlevel=Q.level;
+  if(Q.level===1){ resize(); if(typeof resizeComposer==='function') resizeComposer(); if(bloom) bloom.enabled=false; }
+  if(Q.level===2){ sun.shadow.mapSize.set(1024,1024); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } scatters.forEach(sc=>sc.meshes.forEach(im=>{ if(im.count>40) im.count=Math.floor(im.count*0.55); })); }
+  if(Q.level===3){ renderer.shadowMap.enabled=false; scene.traverse(o=>{ if(o.material) o.material.needsUpdate=true; }); resize(); if(typeof resizeComposer==='function') resizeComposer(); }
+}
+function qualityMonitor(dt){
+  if(Q.level>=3 || document.hidden) return;
+  if(S.mode!=='play' && S.mode!=='menu' && S.mode!=='count') { Q.acc=0; Q.n=0; return; }
+  Q.acc+=dt; Q.n++;
+  if(Q.acc>=2.5){ const fps=Q.n/Q.acc; Q.acc=0; Q.n=0; if(fps<42) qualityStep(); }
+}
+
 // ================== GERÇEK OYUNCU (kameradaki çocuk) ==================
+const PH=1.5;
+function makeCut(){
 const segC=document.createElement('canvas'), segX=segC.getContext('2d');
 const cutC=document.createElement('canvas'); cutC.width=IS_MOBILE?300:420; cutC.height=Math.round(cutC.width*1.25);
 const cutX=cutC.getContext('2d');
 let segImg=null, cutReady=false;
 const cutTex=new THREE.CanvasTexture(cutC); cutTex.colorSpace=THREE.SRGBColorSpace;
-const PH=1.5, PW=PH*cutC.width/cutC.height;
+const PW=PH*cutC.width/cutC.height;
 const cutMat=new THREE.MeshBasicMaterial({map:cutTex, transparent:true, alphaTest:0.04, side:THREE.DoubleSide, toneMapped:false, fog:false});
 const cutMesh=new THREE.Mesh(new THREE.PlaneGeometry(PW,PH), cutMat);
 cutMesh.position.set(0,PH/2,0); cutMesh.castShadow=true;
-cutMesh.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, map:cutTex, alphaTest:0.5});
+const frontDepth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, map:cutTex, alphaTest:0.5}); cutMesh.customDepthMaterial=frontDepth;
 cutMesh.visible=false; scene.add(cutMesh);
 const blobTexC=document.createElement('canvas'); blobTexC.width=blobTexC.height=128;
 { const g=blobTexC.getContext('2d'); const r=g.createRadialGradient(64,64,4,64,64,62); r.addColorStop(0,'rgba(0,0,0,.55)'); r.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=r; g.fillRect(0,0,128,128); }
@@ -682,32 +776,67 @@ function updateCutout(mask){
   const f=mask.getAsFloat32Array(), d=segImg.data;
   for(let i=0,j=3;i<f.length;i++,j+=4){ const a=f[i]; d[j]= a<0.2?0 : a>0.8?255 : ((a-0.2)/0.6)*255; }
   segX.putImageData(segImg,0,0);
+  drawCut(w,h);
+}
+function updateCutoutRGBA(rgba,w,h){
+  if(!body.base || !body.cur) return;
+  if(segC.width!==w || segC.height!==h){ segC.width=w; segC.height=h; }
+  segX.putImageData(new ImageData(rgba,w,h),0,0);
+  drawCut(w,h);
+}
+function drawCut(w,h){
+  const B=body.base;
   const vw=video.videoWidth, vh=video.videoHeight; if(!vw) return;
   const top=B.shY-1.15*B.torso, bot=B.hipY+2.0*B.torso;
   const ch=(bot-top)*vh, cw=ch*cutC.width/cutC.height;
   const rawX=(1-body.cur.hipX)*vw, sx=rawX-cw/2, sy=top*vh;
   cutX.setTransform(1,0,0,1,0,0); cutX.globalCompositeOperation='source-over';
   cutX.clearRect(0,0,cutC.width,cutC.height);
-  cutX.setTransform(-1,0,0,1,cutC.width,0);
+  const mirror = !(S.mode==='turn' && S.turn && S.turn.phase==='rec');
+  if(mirror) cutX.setTransform(-1,0,0,1,cutC.width,0); else cutX.setTransform(1,0,0,1,0,0);
   cutX.drawImage(video, sx,sy,cw,ch, 0,0,cutC.width,cutC.height);
   cutX.globalCompositeOperation='destination-in';
   cutX.drawImage(segC, sx*w/vw, sy*h/vh, cw*w/vw, ch*h/vh, 0,0,cutC.width,cutC.height);
   cutX.setTransform(1,0,0,1,0,0); cutX.globalCompositeOperation='source-over';
   cutTex.needsUpdate=true; cutReady=true;
+  if(!mirror){ const t=now(); if(t-(S.turn.lastCap||0)>=0.09 && backFrames.length<40){ S.turn.lastCap=t; createImageBitmap(cutC).then(b=>{ backFrames.push(b); }).catch(()=>{}); } }
 }
+// oyuncunun arkadan görüntüsü (başlangıçta çocuk arkasını dönüp yerinde koşarken kaydedilir)
+const backFrames=[];
+const backC=document.createElement('canvas'); backC.width=cutC.width; backC.height=cutC.height; const backX=backC.getContext('2d');
+const backTex=new THREE.CanvasTexture(backC); backTex.colorSpace=THREE.SRGBColorSpace;
+const backDepth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, map:backTex, alphaTest:0.5});
+let backIdx=-1, backPhase=0;
+function useBackView(){ return backFrames.length>=6; }
+function showBackFrame(i){ if(i===backIdx) return; backIdx=i; backX.clearRect(0,0,backC.width,backC.height); backX.drawImage(backFrames[i],0,0); backTex.needsUpdate=true; }
 function updatePlayerView(dt){
   const real = !S.keyboard && cutReady && (S.mode==='play'||S.mode==='paused'||S.mode==='count');
   cutMesh.visible=real; blob.visible=real;
-  if(kid) kid.root.visible = !real && S.mode!=='calib';
   if(real){
-    const tx=(S.mode==='play'||S.mode==='paused')?S.px*LANE_W:0;
+    const back=useBackView();
+    if(back){
+      if(cutMat.map!==backTex){ cutMat.map=backTex; cutMat.needsUpdate=true; cutMesh.customDepthMaterial=backDepth; }
+      const running=S.mode==='play' && body.run>0.2;
+      if(running) backPhase+=dt*(4+body.run*8);
+      showBackFrame(running ? Math.floor(backPhase)%backFrames.length : 0);
+      let jy=0; if(S.t<body.jumpUntil){ const k=1-(body.jumpUntil-S.t)/0.85; jy=Math.sin(Math.PI*clamp(k,0,1))*0.8; }
+      const duck=(S.t<body.duckUntil||body.ducking) && jy<0.05;
+      const sy=duck?0.6:1;
+      cutMesh.scale.y += (sy-cutMesh.scale.y)*Math.min(1,dt*14);
+      cutMesh.position.y = PH/2*cutMesh.scale.y + jy;
+      blob.scale.setScalar(1-jy*0.4);
+    } else if(cutMat.map!==cutTex){ cutMat.map=cutTex; cutMat.needsUpdate=true; cutMesh.customDepthMaterial=frontDepth; cutMesh.scale.y=1; cutMesh.position.y=PH/2; }
+    const tx=trackX(PI)+((S.mode==='play'||S.mode==='paused')?S.px*laneW():0);
     cutMesh.position.x += (tx-cutMesh.position.x)*Math.min(1,dt*12);
     blob.position.x=cutMesh.position.x;
     cutMesh.lookAt(camera.position.x, cutMesh.position.y, camera.position.z);
-    const hit=S.hitFlash>0.2; cutMat.color.setRGB(1, hit?0.6:1, hit?0.6:1);
+    const hit=players[PI].hitFlash>0.2; cutMat.color.setRGB(1, hit?0.6:1, hit?0.6:1);
   }
+  return real;
 }
 
+  return {updateCutout, updateCutoutRGBA, updatePlayerView, useBackView, backFrames, mesh:cutMesh, blob};
+}
 // ================== BELGESEL GÖRÜNÜMÜ ==================
 // ışık huzmeleri
 const rayC=document.createElement('canvas'); rayC.width=64; rayC.height=256;
@@ -808,6 +937,60 @@ function ambience(){
   setTimeout(bird, 500);
 }
 
+// ================== OYUNCULAR (tek / iki oyuncu) ==================
+let NP=1; try{ NP = localStorage.getItem('ormanKosusuNP')==='2' ? 2 : 1; }catch(e){}
+const players=[]; let PI=0;
+const bodyPool=[body], cutPool=[];
+function makeBody(){ return {base:null, cur:null, lane:0, inAir:false, jumpUntil:0, duckUntil:0, ducking:false, kneeSign:0, steps:[], run:0, pose:null, lastSeen:-99, hands:[]}; }
+function trackX(i){ return NP===2 ? (i===0?-2.25:2.25) : 0; }
+function laneW(){ return NP===2 ? 0.95 : LANE_W; }
+function saveP(){ const p=players[PI]; if(!p) return; p.score=S.score; p.stats=S.stats; p.px=S.px; p.handCoins=S.handCoins; p.nextHandCoin=S.nextHandCoin; p.noRunTime=S.noRunTime; p.runOkAcc=S.runOkAcc; }
+function usePlayer(i){ if(!players[i]) return; saveP(); PI=i; const p=players[i]; body=p.body; S.score=p.score; S.stats=p.stats; S.px=p.px; S.handCoins=p.handCoins; S.nextHandCoin=p.nextHandCoin; S.noRunTime=p.noRunTime; S.runOkAcc=p.runOkAcc; }
+function setupPlayers(){
+  PI=0; players.length=0;
+  const np = S.keyboard ? 1 : NP;
+  for(let i=0;i<np;i++){
+    if(!bodyPool[i]) bodyPool[i]=makeBody();
+    if(!cutPool[i]) cutPool[i]=makeCut();
+    players.push({i, body:bodyPool[i], cut:cutPool[i], score:0, stats:newStats(), px:0, handCoins:[], nextHandCoin:8+i*3.5, noRunTime:0, runOkAcc:0, hitFlash:0});
+  }
+  cutPool.forEach((c,k)=>{ if(k>=np){ c.mesh.visible=false; c.blob.visible=false; } });
+  body=players[0].body; S.score=0; S.stats=players[0].stats; S.px=0; S.handCoins=players[0].handCoins; S.nextHandCoin=players[0].nextHandCoin; S.noRunTime=0; S.runOkAcc=0;
+  path.scale.x = np===2 ? 1.75 : 1; edgeTex.needsUpdate=true;
+}
+function forEachPlayer(fn){ for(const p of players){ usePlayer(p.i); fn(p); } usePlayer(0); }
+function updateCutout(m){ const p=players[PI]; if(p) p.cut.updateCutout(m); }
+function updateCutoutRGBA(a,w,h){ const p=players[PI]; if(p) p.cut.updateCutoutRGBA(a,w,h); }
+function useBackView(){ return players.length>0 && players.every(p=>p.cut.useBackView()); }
+function updatePlayerView(dt){
+  let any=false; forEachPlayer(p=>{ if(p.cut.updatePlayerView(dt)) any=true; });
+  if(kid) kid.root.visible = !any && S.mode!=='calib' && S.mode!=='turn' && players.length<2;
+}
+let latestLms=[];
+function hipXOf(L){ return 1-((L[23].x+L[24].x)/2); }
+function torsoOf(L){ return Math.abs(((L[23].y+L[24].y)/2)-((L[11].y+L[12].y)/2)); }
+// algılanan kişileri oyunculara eşleştir: iki oyuncuda soldaki 1. oyuncu, sağdaki 2. oyuncu
+function handlePoses(lms, masks){
+  let idx=lms.map((L,k)=>k);
+  const np=players.length||1;
+  if(np===1){ idx.sort((a,b)=>torsoOf(lms[b])-torsoOf(lms[a])); idx=idx.slice(0,1); }
+  else idx.sort((a,b)=>hipXOf(lms[a])-hipXOf(lms[b]));
+  latestLms = idx.map(k=>lms[k]); latestLm = latestLms[0]||null;
+  const assign = new Array(np).fill(-1);
+  if(np===2 && idx.length===1){
+    const hx=hipXOf(lms[idx[0]]); const ref=[0,1].map(i=>{ const b=players[i]&&players[i].body; return b&&b.cur?b.cur.hipX:(i?0.75:0.25); });
+    assign[Math.abs(hx-ref[0])<=Math.abs(hx-ref[1])?0:1]=idx[0];
+  } else idx.forEach((k,i)=>{ if(i<np) assign[i]=k; });
+  for(let i=0;i<np;i++){
+    usePlayer(i);
+    const k=assign[i];
+    if(k<0){ body.cur=null; continue; }
+    processLandmarks(lms[k], now());
+    const mk=masks[k]; if(mk){ try{ updateCutoutRGBA(mk.rgba,mk.w,mk.h); }catch(e){ console.warn(e); } }
+  }
+  usePlayer(0);
+}
+
 // ================== OYUN DURUMU ==================
 const S = { mode:'menu', keyboard:false, t:0, score:0, level:1, playTime:0, speed:8, dist:0, sinceSpawn:0,
   objs:[], handCoins:[], nextHandCoin:6, px:0, shake:0, hitFlash:0, popups:[], banner:null, warned:null,
@@ -822,14 +1005,15 @@ function addScore(n, key, ok, txt, x, y){
   S.score = Math.max(0, S.score + n);
   if(n>0) S.stats.plus += n; else S.stats.minus += n;
   if(key){ if(ok) S.stats[key].ok++; else S.stats[key].miss++; }
-  S.popups.push({txt:(n>0?'+':'')+n+(txt?'  '+txt:''), x:x ?? W/2, y:y ?? H*0.42, t:S.t, good:n>0});
-  if(n<0){ S.shake=0.4; S.hitFlash=0.5; }
+  S.popups.push({txt:(n>0?'+':'')+n+(txt?'  '+txt:''), x:x ?? (players.length===2?(PI?W*0.75:W*0.25):W/2), y:y ?? H*0.42, t:S.t, good:n>0});
+  if(n<0){ S.shake=0.4; S.hitFlash=0.5; if(players[PI]) players[PI].hitFlash=0.5; }
 }
 
 function clearObjs(){ for(const o of S.objs) if(o.mesh) scene.remove(o.mesh); S.objs=[]; }
 function resetGame(){
   clearObjs(); S.score=0; S.level=1; S.playTime=0; S.sinceSpawn=-14; S.handCoins=[];
   S.nextHandCoin=8; S.px=0; S.popups=[]; S.banner=null; S.warned=null; S.lastType=''; S.noRunTime=0; S.runOkAcc=0; S.stats=newStats();
+  setupPlayers();
 }
 
 const SPAWN = 52;
@@ -838,16 +1022,20 @@ function spawnObstacle(){
   const w = {rock:34, log:24, branch:22, gate: S.lastType==='gate'?0:16};
   let tot=0; for(const k in w) tot+=w[k];
   let r=Math.random()*tot, type='rock'; for(const k in w){ r-=w[k]; if(r<=0){ type=k; break; } }
-  const o={type, d:SPAWN, done:false};
-  if(type==='rock'){ const n=(L>=3 && Math.random()<0.5)?2:1; o.lanes=[-1,0,1].sort(()=>Math.random()-.5).slice(0,n); }
-  if(type==='gate'){ o.pose=POSES[Math.floor(Math.random()*POSES.length)].id; o.hold=0; o.success=false; }
-  buildMesh(o); S.objs.push(o); S.lastType=type;
-  if(Math.random()<0.7){
-    let lane;
-    if(type==='rock'){ const open=[-1,0,1].filter(l=>!o.lanes.includes(l)); lane=open[Math.floor(Math.random()*open.length)]; }
-    else lane=[-1,0,1][Math.floor(Math.random()*3)];
-    for(let i=0;i<5;i++){ const c={type:'coin', lane, d:SPAWN+5+i*1.6, done:false}; buildMesh(c); S.objs.push(c); }
+  const pose=POSES[Math.floor(Math.random()*POSES.length)].id;
+  for(let pi=0; pi<Math.max(1,players.length); pi++){
+    const o={type, d:SPAWN, done:false, pi};
+    if(type==='rock'){ const n=(L>=3 && Math.random()<0.5)?2:1; o.lanes=[-1,0,1].sort(()=>Math.random()-.5).slice(0,n); }
+    if(type==='gate'){ o.pose=pose; o.hold=0; o.success=false; }
+    buildMesh(o); S.objs.push(o);
+    if(Math.random()<0.7){
+      let lane;
+      if(type==='rock'){ const open=[-1,0,1].filter(l=>!o.lanes.includes(l)); lane=open[Math.floor(Math.random()*open.length)]; }
+      else lane=[-1,0,1][Math.floor(Math.random()*3)];
+      for(let i=0;i<5;i++){ const c={type:'coin', lane, d:SPAWN+5+i*1.6, done:false, pi}; buildMesh(c); S.objs.push(c); }
+    }
   }
+  S.lastType=type;
 }
 function curLane(){ return body.lane; }
 
@@ -876,6 +1064,7 @@ const kb = {duck:false, pose:null};
 addEventListener('keydown', e=>{
   if(e.repeat) return;
   if(e.key==='m'||e.key==='M'){ musicToggle(); return; }
+  if(S.mode==='turn' && e.key===' '){ startCountdown(); return; }
   if(S.mode==='play' && (e.key==='p'||e.key==='P'||e.key==='Escape')){ S.mode='paused'; S.manualPause=true; return; }
   if(S.mode==='paused' && S.manualPause && (e.key==='p'||e.key==='P'||e.key==='Escape'||e.key===' ')){ S.mode='play'; S.manualPause=false; return; }
   if(e.key==='ArrowLeft') body.lane=Math.max(-1, body.lane-1);
@@ -916,7 +1105,7 @@ hud.addEventListener('touchend', e=>{
 // ================== DÖNGÜ ==================
 let lastT = now();
 function loop(){
-  const t=now(); const dt=Math.min(0.05, t-lastT); lastT=t; S.t=t;
+  const t=now(); const rawDt=t-lastT; const dt=Math.min(0.05, rawDt); lastT=t; S.t=t; qualityMonitor(rawDt);
   if(!S.keyboard) detect();
   else {
     body.lastSeen=t; body.run=1; body.ducking=kb.duck; if(kb.duck) body.duckUntil=t+0.2;
@@ -943,7 +1132,7 @@ function moveWorld(mv, dt){
   for(const o of S.objs){
     const prev=o.d; o.d-=mv; o.mesh.position.z=-o.d;
     if(o.coin) o.coin.rotation.y += dt*4;
-    if(!o.done && prev>0 && o.d<=0){ o.done=true; if(S.mode==='play') resolve(o); }
+    if(!o.done && prev>0 && o.d<=0){ o.done=true; if(S.mode==='play'){ usePlayer(o.pi||0); resolve(o); usePlayer(0); } }
   }
   for(const o of S.objs) if(o.d<-4) scene.remove(o.mesh);
   S.objs = S.objs.filter(o=>o.d>=-4);
@@ -955,11 +1144,32 @@ function update(dt){
   if(S.mode==='menu'||S.mode==='over'){ moveWorld(3*dt,dt); return; }
   if(S.mode==='calib'){
     moveWorld(1.5*dt,dt);
-    const c=body.cur;
-    if(c && c.kneesVis && c.hipX>0.3 && c.hipX<0.7){
+    const okAll = players.every((p,i)=>{ const c=p.body.cur; if(!(c && c.kneesVis)) return false;
+      if(players.length===1) return c.hipX>0.3 && c.hipX<0.7;
+      return i===0 ? c.hipX<0.47 : c.hipX>0.53; });
+    if(okAll){
       if(!S.calibOkSince) S.calibOkSince=t;
-      if(t-S.calibOkSince>1.6){ body.base={hipY:c.hipY, shY:c.shY, torso:c.torso, shW:c.shW, hipX:c.hipX}; body.lane=0; startCountdown(); }
+      if(t-S.calibOkSince>1.6){
+        forEachPlayer(p=>{ const c=body.cur; body.base={hipY:c.hipY, shY:c.shY, torso:c.torso, shW:c.shW, hipX:c.hipX}; body.lane=0; });
+        if(useBackView()) startCountdown(); else startTurn();
+      }
     } else S.calibOkSince=0;
+    return;
+  }
+  if(S.mode==='turn'){
+    moveWorld(1.5*dt,dt);
+    const T_=S.turn;
+    const isBack = players.every(p=>{ const c=p.body.cur; return c && (c.faceV<0.45 || c.swapped); });
+    const isFront = players.every(p=>{ const c=p.body.cur; return c && c.faceV>0.7 && !c.swapped; });
+    if(T_.phase==='wait'){
+      if(isBack){ T_.backSince=T_.backSince||t; if(t-T_.backSince>0.6){ T_.phase='rec'; T_.recStart=t; players.forEach(p=>p.cut.backFrames.length=0); say(players.length>1?'Harika! Şimdi ikiniz de yerinde koşun':'Harika! Şimdi yerinde koş',true); } } else T_.backSince=0;
+      if(t-T_.start>20){ startCountdown(); say('Hazır',true); }
+    } else if(T_.phase==='rec'){
+      if(t-T_.recStart>3.2){ T_.phase='return'; say(players.length>1?'Süper! Şimdi tekrar ekrana dönün':'Süper! Şimdi tekrar bana dön',true); }
+    } else if(T_.phase==='return'){
+      if(isFront){ T_.frontSince=T_.frontSince||t; if(t-T_.frontSince>0.5) startCountdown(); } else T_.frontSince=0;
+      if(t-T_.recStart>14) startCountdown();
+    }
     return;
   }
   if(S.mode==='count'){
@@ -970,14 +1180,14 @@ function update(dt){
   }
   if(S.mode==='paused'){
     if(!S.manualPause){
-      if(t-body.lastSeen<0.2){ if(!S.seenSince) S.seenSince=t; if(t-S.seenSince>1){ S.mode='play'; say('Devam!',true);} }
+      if(players.every(p=>t-p.body.lastSeen<0.2)){ if(!S.seenSince) S.seenSince=t; if(t-S.seenSince>1){ S.mode='play'; say('Devam!',true);} }
       else S.seenSince=0;
     }
     return;
   }
   if(S.mode!=='play') return;
   if(IS_TOUCH && H>W) return;
-  if(!S.keyboard && t-body.lastSeen>1.2){ S.mode='paused'; S.manualPause=false; S.seenSince=0; say('Seni göremiyorum',true); return; }
+  if(!S.keyboard && players.some(p=>t-p.body.lastSeen>1.2)){ S.mode='paused'; S.manualPause=false; S.seenSince=0; say(players.length>1?'Sizi göremiyorum':'Seni göremiyorum',true); return; }
 
   S.playTime+=dt;
   const newLevel=Math.min(8, 1+Math.floor(S.playTime/LEVEL_SEC));
@@ -985,8 +1195,11 @@ function update(dt){
   if(S.playTime>=ROUND_SEC){ endGame(); return; }
 
   const base=Math.min(12.5, 7 + (S.level-1)*0.8);
-  S.speed = base*(S.keyboard?1:(0.6+0.4*body.run));
+  const avgRun = players.reduce((a,p)=>a+p.body.run,0)/Math.max(1,players.length);
+  S.speed = base*(S.keyboard?1:(0.6+0.4*avgRun));
 
+  forEachPlayer(p=>{
+    p.hitFlash=Math.max(0,p.hitFlash-dt);
   if(!S.keyboard){
     if(body.run<0.25){ S.noRunTime+=dt; if(S.noRunTime>5){ S.noRunTime=0; addScore(PTS.noRun,'run',false,'Koşmayı bıraktın'); sfx.bad(); say('Koş!'); } }
     else S.noRunTime=Math.max(0,S.noRunTime-dt*2);
@@ -994,29 +1207,25 @@ function update(dt){
   }
 
   S.px += (curLane()-S.px)*Math.min(1,dt*12);
-  moveWorld(S.speed*dt, dt);
-
-  const gap=Math.max(15, 25 - S.level*1.2);
-  if(S.sinceSpawn>=gap){ S.sinceSpawn=0; spawnObstacle(); }
 
   for(const o of S.objs){
-    if(o.type==='gate' && !o.success && !o.done && o.d<18){
+    if(o.type==='gate' && (o.pi||0)===PI && !o.success && !o.done && o.d<18){
       if(body.pose===o.pose){ o.hold+=dt; if(o.hold>=0.35){ o.success=true; o.panel.map=gateTex(o.pose,true); o.panel.needsUpdate=true; addScore(PTS.pose,'pose',true,'Harika poz'); sfx.good(); say('Harika!',true); } }
     }
   }
-  const near=S.objs.filter(o=>!o.done && o.type!=='coin' && o.d<17).sort((a,b)=>a.d-b.d)[0];
-  if(near && S.warned!==near){ S.warned=near; say(warnText(near).say); }
+  const near=S.objs.filter(o=>!o.done && o.type!=='coin' && (o.pi||0)===PI && o.d<17).sort((a,b)=>a.d-b.d)[0];
+  if(PI===0 && near && S.warned!==near){ S.warned=near; const w=warnText(near); say(players.length>1 && near.type==='rock' ? 'Kayalara dikkat' : w.say); }
 
   // elle toplanan altın
   S.nextHandCoin-=dt;
-  const gateNear=S.objs.some(o=>o.type==='gate' && !o.done && o.d<26);
+  const gateNear=S.objs.some(o=>o.type==='gate' && (o.pi||0)===PI && !o.done && o.d<26);
   if(S.nextHandCoin<=0 && !gateNear && body.cur && S.handCoins.length===0){
     S.nextHandCoin=rnd(6,9);
     const c=body.base||body.cur; const camAR=video.videoWidth?video.videoHeight/video.videoWidth:9/16;
     const a=rnd(25,155)*Math.PI/180, R=rnd(0.9,1.15)*(c.torso||0.25);
     const sx=body.cur.shX ?? 0.5, sy=body.cur.shY ?? 0.4;
     S.handCoins.push({x:clamp(sx+Math.cos(a)*R*camAR,0.08,0.92), y:clamp(sy-Math.sin(a)*R,0.36,0.85), born:t, life:4.5});
-    say('Altına dokun');
+    if(players.length<2) say('Altına dokun');
   }
   for(const hc of S.handCoins){
     for(const h of body.hands){ if(Math.hypot((h.x-hc.x)*W,(h.y-hc.y)*H) < Math.max(55,W*0.05)) hc.got=true; }
@@ -1024,6 +1233,10 @@ function update(dt){
     else if(t-hc.born>hc.life){ hc.miss=true; addScore(PTS.handMiss,'hand',false,'Altını kaçırdın',hc.x*W,hc.y*H); sfx.bad(); }
   }
   S.handCoins=S.handCoins.filter(h=>!h.got&&!h.miss);
+  });
+  moveWorld(S.speed*dt, dt);
+  const gap=Math.max(15, 25 - S.level*1.2);
+  if(S.sinceSpawn>=gap){ S.sinceSpawn=0; spawnObstacle(); }
   S.popups=S.popups.filter(p=>t-p.t<1.4);
 }
 
@@ -1075,61 +1288,76 @@ function drawArrow(icon,x,y,s){
 }
 function drawHUD(){
   ctx.clearRect(0,0,W,H);
-  // hafif kenar karartma (sinematik görünüm)
   if(S.hitFlash>0){ const g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.25,W/2,H/2,Math.max(W,H)*0.7); g.addColorStop(0,'rgba(162,58,44,0)'); g.addColorStop(1,`rgba(162,58,44,${S.hitFlash*1.1})`); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
   if(IS_TOUCH && H>W && S.mode!=='menu' && S.mode!=='over'){
     ctx.fillStyle='rgba(5,25,15,.92)'; ctx.fillRect(0,0,W,H); const f=Math.max(18,W*0.06);
     text('Telefonu yan çevir',W/2,H*0.45,f*1.2,'#ffd34d'); text('Oyun yatay ekranda oynanır',W/2,H*0.53,f*0.7); return; }
   if(S.mode==='calib'){ drawCalib(); return; }
+  if(S.mode==='turn'){ drawTurn(); return; }
   if(!(S.mode==='play'||S.mode==='paused'||S.mode==='count')) return;
-  const fs=Math.max(18, Math.min(W,H)*0.045);
-  panel(16,16,fs*7.2,fs*2.2);
-  ctx.fillStyle='#ffd34d'; circle(16+fs*0.9,16+fs*1.1,fs*0.5); ctx.fillStyle='#b47a00'; circle(16+fs*0.9,16+fs*1.1,fs*0.3);
-  text(String(S.score),16+fs*1.7,16+fs*0.85,fs*1.15,'#fff','left');
-  text('En iyi: '+best,16+fs*1.7,16+fs*1.7,fs*0.5,'#d7efe6','left',600);
+  saveP();
+  const two=players.length===2;
+  const fs=Math.max(18, Math.min(W,H)*0.045)*(two?0.85:1);
+  const PCOL=['#ffd34d','#7fd8ff'];
+  // puan panelleri
+  players.forEach((p,i)=>{
+    const pw=fs*7.2, x = (two && i===1) ? W-16-pw-(S.keyboard?0:0) : 16;
+    panel(x,16,pw,fs*2.2);
+    ctx.fillStyle=PCOL[i]; circle(x+fs*0.9,16+fs*1.1,fs*0.5); ctx.fillStyle='#b47a00'; circle(x+fs*0.9,16+fs*1.1,fs*0.3);
+    text(String(p.score),x+fs*1.7,16+fs*0.85,fs*1.15,'#fff','left');
+    text(two?(i+1)+'. Oyuncu':'En iyi: '+best,x+fs*1.7,16+fs*1.7,fs*0.5,two?PCOL[i]:'#d7efe6','left',700);
+    // koşu göstergesi
+    if(!S.keyboard){
+      const bx=x, by=16+fs*2.4, bw=pw, bh=fs*0.42;
+      ctx.fillStyle='rgba(10,35,25,.5)'; roundRect(bx,by,bw,bh,6); ctx.fill();
+      const v=clamp(p.body.run,0,1); ctx.fillStyle=v<0.25?'#A23A2C':v<0.6?'#ffd34d':'#5fd068';
+      roundRect(bx,by,Math.max(8,bw*v),bh,6); ctx.fill();
+      text('KOŞ',bx+bw/2,by+bh/2,fs*0.36,'#fff','center',800);
+    }
+  });
   const left=Math.max(0,ROUND_SEC-S.playTime), mm=Math.floor(left/60), ss=String(Math.floor(left%60)).padStart(2,'0');
   panel(W/2-fs*3.4,16,fs*6.8,fs*1.6);
   text(`Seviye ${S.level}   ${mm}:${ss}`, W/2, 16+fs*0.8, fs*0.8, left<15?'#ffb3a8':'#fff');
-  if(!S.keyboard){
-    const bx=W-16-fs*1.3, by=16, bh=H*0.42;
-    panel(bx-fs*0.3,by,fs*1.6,bh+fs*1.3);
-    ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fillRect(bx+fs*0.15,by+fs*0.3,fs*0.7,bh-fs*0.3);
-    const v=clamp(body.run,0,1); ctx.fillStyle=v<0.25?'#A23A2C':v<0.6?'#ffd34d':'#5fd068';
-    ctx.fillRect(bx+fs*0.15,by+fs*0.3+(bh-fs*0.3)*(1-v),fs*0.7,(bh-fs*0.3)*v);
-    text('KOŞ',bx+fs*0.5,by+bh+fs*0.6,fs*0.5);
-    if(S.mode==='play' && body.run<0.25 && S.noRunTime>1.5){ const a=0.6+0.4*Math.sin(S.t*10); text('Yerinde koş!',W/2,H*0.24,fs*1.1,`rgba(255,179,168,${a})`); }
-  }
-  const lw=fs*1.4, ly=H-16-fs*0.9;
-  for(let i=-1;i<=1;i++){ ctx.fillStyle=i===curLane()?'#ffd34d':'rgba(255,255,255,.3)'; roundRect(W/2+i*(lw+8)-lw/2,ly,lw,fs*0.5,6); ctx.fill(); }
-
+  // şerit göstergeleri
+  players.forEach((p,i)=>{
+    const cx = two ? (i===0?W*0.3:W*0.7) : W/2, lw=fs*1.4, ly=H-16-fs*0.9;
+    for(let k=-1;k<=1;k++){ ctx.fillStyle=k===p.body.lane?PCOL[i]:'rgba(255,255,255,.3)'; roundRect(cx+k*(lw+8)-lw/2,ly,lw,fs*0.5,6); ctx.fill(); }
+  });
   if(S.mode==='count'){ const k=3-Math.floor(S.t-S.countStart); const f=Math.min(W,H)*0.25; text(k>0?String(k):'BAŞLA!',W/2,H*0.45,k>0?f:f*0.5,'#ffd34d'); return; }
   if(S.mode==='paused'){
     ctx.fillStyle='rgba(5,30,20,.6)'; ctx.fillRect(0,0,W,H);
     if(S.manualPause){ text('Durduruldu',W/2,H*0.42,fs*1.4,'#ffd34d'); text('Devam etmek için P tuşuna bas',W/2,H*0.52,fs*0.7); }
-    else { text('Seni göremiyorum',W/2,H*0.42,fs*1.4,'#ffd34d'); text('Kameranın karşısına geç, oyun kendiliğinden devam eder',W/2,H*0.52,fs*0.7); }
+    else { text(two?'Sizi göremiyorum':'Seni göremiyorum',W/2,H*0.42,fs*1.4,'#ffd34d'); text('Kameranın karşısına geçin, oyun kendiliğinden devam eder',W/2,H*0.52,fs*0.7); }
     return;
   }
-  const near=S.objs.filter(o=>!o.done && o.type!=='coin' && o.d<17).sort((a,b)=>a.d-b.d)[0];
-  if(near){
-    const w=warnText(near); const pulse=1+0.06*Math.sin(S.t*12);
-    if(near.type==='gate'){
-      const bw=Math.min(W*0.28,H*0.36), bh=bw*1.05, bx=W/2-bw/2, by=H*0.1;
-      ctx.fillStyle=near.success?'rgba(255,211,77,.92)':'rgba(170,255,60,.92)'; roundRect(bx,by,bw,bh,18); ctx.fill();
-      drawPoseFigure(W/2,by+bh*0.78,bh*0.62,near.pose,'#0d2a10');
-      text(near.success?'Harika!':poseLabel(near.pose),W/2,by+bh*0.9,fs*0.75,'#fff');
-      ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(bx+14,by+12,bw-28,10); ctx.fillStyle='#134A40'; ctx.fillRect(bx+14,by+12,(bw-28)*clamp(near.hold/0.35,0,1),10);
-    } else if(w.icon==='stay') text(w.txt,W/2,H*0.2,fs*0.9,'#d7efe6');
-    else { text(w.txt,W/2,H*0.2,fs*1.7*pulse,'#ffd34d'); drawArrow(w.icon,W/2,H*0.31,fs*1.3); }
-  }
-  for(const hc of S.handCoins){
-    const x=hc.x*W, y=hc.y*H, r=Math.max(34,W*0.035), life=1-(S.t-hc.born)/hc.life;
-    ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(x,y,r+12,-Math.PI/2,-Math.PI/2+Math.PI*2*life); ctx.stroke();
-    const sx=0.6+0.4*Math.abs(Math.cos(S.t*3));
-    const g=ctx.createLinearGradient(x-r,y-r,x+r,y+r); g.addColorStop(0,'#fff2b0'); g.addColorStop(0.45,'#ffc83a'); g.addColorStop(1,'#9a6400');
-    ctx.fillStyle='#7a5000'; ctx.beginPath(); ctx.ellipse(x,y,r*sx,r,0,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle=g; ctx.beginPath(); ctx.ellipse(x,y,r*sx*0.85,r*0.85,0,0,Math.PI*2); ctx.fill();
-  }
-  if(S.handCoins.length){ for(const h of body.hands){ const x=h.x*W, y=h.y*H; ctx.fillStyle='rgba(120,220,255,.35)'; circle(x,y,26); ctx.fillStyle='rgba(120,220,255,.95)'; circle(x,y,11); } }
+  // uyarılar ve poz kartları
+  players.forEach((p,i)=>{
+    usePlayer(i);
+    const cx = two ? (i===0?W*0.27:W*0.73) : W/2, sc = two?0.72:1;
+    const near=S.objs.filter(o=>!o.done && o.type!=='coin' && (o.pi||0)===i && o.d<17).sort((a,b)=>a.d-b.d)[0];
+    if(near){
+      const w=warnText(near); const pulse=1+0.06*Math.sin(S.t*12);
+      if(near.type==='gate'){
+        const bw=Math.min(W*0.28,H*0.36)*sc, bh=bw*1.05, bx=cx-bw/2, by=H*0.12;
+        ctx.fillStyle=near.success?'rgba(255,211,77,.92)':'rgba(170,255,60,.92)'; roundRect(bx,by,bw,bh,18); ctx.fill();
+        drawPoseFigure(cx,by+bh*0.78,bh*0.62,near.pose,'#0d2a10');
+        text(near.success?'Harika!':poseLabel(near.pose),cx,by+bh*0.9,fs*0.75*sc,'#fff');
+        ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(bx+14,by+12,bw-28,10); ctx.fillStyle='#134A40'; ctx.fillRect(bx+14,by+12,(bw-28)*clamp(near.hold/0.35,0,1),10);
+      } else if(w.icon==='stay') text(w.txt,cx,H*0.22,fs*0.9*sc,'#d7efe6');
+      else { text(w.txt,cx,H*0.22,fs*1.7*pulse*sc,PCOL[i]); drawArrow(w.icon,cx,H*0.33,fs*1.3*sc); }
+    }
+    if(S.mode==='play' && !S.keyboard && p.body.run<0.25 && S.noRunTime>1.5){ const a=0.6+0.4*Math.sin(S.t*10); text('Yerinde koş!',cx,H*0.42,fs*1.0,`rgba(255,179,168,${a})`); }
+    for(const hc of S.handCoins){
+      const x=hc.x*W, y=hc.y*H, r=Math.max(34,W*0.035), life=1-(S.t-hc.born)/hc.life;
+      ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(x,y,r+12,-Math.PI/2,-Math.PI/2+Math.PI*2*life); ctx.stroke();
+      const sx=0.6+0.4*Math.abs(Math.cos(S.t*3));
+      const g=ctx.createLinearGradient(x-r,y-r,x+r,y+r); g.addColorStop(0,'#fff2b0'); g.addColorStop(0.45,'#ffc83a'); g.addColorStop(1,'#9a6400');
+      ctx.fillStyle='#7a5000'; ctx.beginPath(); ctx.ellipse(x,y,r*sx,r,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle=g; ctx.beginPath(); ctx.ellipse(x,y,r*sx*0.85,r*0.85,0,0,Math.PI*2); ctx.fill();
+    }
+    if(S.handCoins.length){ for(const h of body.hands){ const x=h.x*W, y=h.y*H; ctx.fillStyle='rgba(120,220,255,.35)'; circle(x,y,26); ctx.fillStyle=i?'rgba(127,216,255,.95)':'rgba(255,211,77,.95)'; circle(x,y,11); } }
+  });
+  usePlayer(0);
   for(const p of S.popups){ const k=(S.t-p.t)/1.4; ctx.globalAlpha=1-k; text(p.txt,p.x,p.y-k*H*0.08,fs*0.95,p.good?'#7dff8a':'#ff8a7a'); ctx.globalAlpha=1; }
   if(S.banner && S.t-S.banner.t<2) text(S.banner.txt,W/2,H*0.5,fs*2.2,'#ffd34d');
 }
@@ -1145,40 +1373,84 @@ function drawCamPreview(){
   if(S.keyboard || !(S.mode==='play'||S.mode==='paused'||S.mode==='count')){ camCv.classList.add('hidden'); return; }
   camCv.classList.remove('hidden'); cctx.fillStyle='#000'; cctx.fillRect(0,0,320,180);
   const ar=video.videoWidth?video.videoWidth/video.videoHeight:16/9; let w=320,h=320/ar; if(h>180){ h=180; w=180*ar; } const x=(320-w)/2, y=(180-h)/2;
-  drawVideoMirrored(cctx,x,y,w,h); drawSkeleton(cctx,x,y,w,h,latestLm,'#7dff8a');
+  drawVideoMirrored(cctx,x,y,w,h); latestLms.forEach((L,k)=>drawSkeleton(cctx,x,y,w,h,L,k?'#7fd8ff':'#7dff8a'));
+}
+function drawTurn(){
+  ctx.fillStyle='rgba(5,25,15,.72)'; ctx.fillRect(0,0,W,H);
+  const var_=video.videoWidth?video.videoWidth/video.videoHeight:16/9;
+  let vh=H*0.55, vw=vh*var_; if(vw>W*0.7){ vw=W*0.7; vh=vw/var_; } const vx=W/2-vw/2, vy=H*0.24;
+  ctx.fillStyle='#000'; ctx.fillRect(vx,vy,vw,vh); drawVideoMirrored(ctx,vx,vy,vw,vh);
+  const fs=Math.max(18,Math.min(W,H)*0.04), T_=S.turn;
+  const two=players.length===2;
+  text(two?'Arkanızı dönün':'Arkanı dön',W/2,H*0.07,fs*1.4,'#ffd34d');
+  const msg = T_.phase==='wait' ? (two?'Kameraya sırtınızı dönün. Oyunda sizi arkanızdan göreceğiz.':'Kameraya sırtını dön. Oyunda seni arkandan göreceğiz.')
+            : T_.phase==='rec' ? (two?'Harika! Arkanız dönük şekilde yerinde koşun...':'Harika! Arkan dönük şekilde yerinde koş...')
+            : (two?'Süper! Şimdi tekrar ekrana dönün.':'Süper! Şimdi tekrar ekrana dön.');
+  text(msg,W/2,H*0.15,fs*0.85,T_.phase==='rec'?'#7dff8a':'#fff','center',700);
+  if(T_.phase==='rec'){ const k=clamp((S.t-T_.recStart)/3.2,0,1); ctx.fillStyle='rgba(255,255,255,.2)'; ctx.fillRect(vx,vy+vh+14,vw,14); ctx.fillStyle='#5fd068'; ctx.fillRect(vx,vy+vh+14,vw*k,14); }
+  players.forEach((p,i)=>{ const bf=p.cut.backFrames; if(bf.length){ const b=bf[bf.length-1]; const bh=vh*0.7, bw=bh*b.width/b.height; ctx.drawImage(b, i===0? Math.max(4,vx-bw-12) : Math.min(W-bw-4, vx+vw+12), vy, bw, bh); } });
+  if(T_.phase==='wait') text('Atlamak için boşluk tuşu',W/2,H*0.93,fs*0.55,'#d7efe6',undefined,600);
 }
 function drawCalib(){
   ctx.fillStyle='rgba(5,25,15,.72)'; ctx.fillRect(0,0,W,H);
   const var_=video.videoWidth?video.videoWidth/video.videoHeight:16/9;
   let vh=H*0.6, vw=vh*var_; if(vw>W*0.75){ vw=W*0.75; vh=vw/var_; } const vx=W/2-vw/2, vy=H*0.2;
   ctx.fillStyle='#000'; ctx.fillRect(vx,vy,vw,vh); drawVideoMirrored(ctx,vx,vy,vw,vh);
-  const c=body.cur, ok=c && c.kneesVis && c.hipX>0.3 && c.hipX<0.7;
-  ctx.save(); ctx.beginPath(); ctx.rect(vx,vy,vw,vh); ctx.clip(); drawSkeleton(ctx,vx,vy,vw,vh,latestLm,ok?'#7dff8a':'#ffd34d'); ctx.restore();
-  ctx.setLineDash([12,10]); ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=3; ctx.strokeRect(vx+vw*0.3,vy+vh*0.04,vw*0.4,vh*0.92); ctx.setLineDash([]);
+  const two=players.length===2;
+  const okP = players.map((p,i)=>{ const c=p.body.cur; return !!(c && c.kneesVis && (two ? (i===0?c.hipX<0.47:c.hipX>0.53) : (c.hipX>0.3 && c.hipX<0.7))); });
+  const ok = okP.every(Boolean);
+  ctx.save(); ctx.beginPath(); ctx.rect(vx,vy,vw,vh); ctx.clip(); latestLms.forEach((L,k)=>drawSkeleton(ctx,vx,vy,vw,vh,L, okP[k]?'#7dff8a':'#ffd34d')); ctx.restore();
+  ctx.setLineDash([12,10]); ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=3;
+  if(two){ ctx.strokeRect(vx+vw*0.06,vy+vh*0.04,vw*0.4,vh*0.92); ctx.strokeRect(vx+vw*0.54,vy+vh*0.04,vw*0.4,vh*0.92); }
+  else ctx.strokeRect(vx+vw*0.3,vy+vh*0.04,vw*0.4,vh*0.92);
+  ctx.setLineDash([]);
   const fs=Math.max(18,Math.min(W,H)*0.04);
   text('Hazırlık',W/2,H*0.07,fs*1.4,'#ffd34d');
   let msg;
-  if(!c) msg='Kameranın karşısına geç. Seni göremiyorum.';
-  else if(!c.kneesVis) msg='Biraz geri git. Dizlerin de görünmeli.';
-  else if(c.hipX<=0.3) msg='Biraz sağa geç, kesikli kutunun ortasında dur.';
-  else if(c.hipX>=0.7) msg='Biraz sola geç, kesikli kutunun ortasında dur.';
-  else msg='Harika! Kıpırdamadan dur...';
+  if(two){
+    const seen=players.filter(p=>p.body.cur).length;
+    if(seen<2) msg='İki oyuncu yan yana dursun, her biri bir kutunun içinde.';
+    else if(!players.every(p=>p.body.cur.kneesVis)) msg='Biraz geri gidin. Dizleriniz de görünmeli.';
+    else if(!ok) msg='Her oyuncu kendi kutusunun ortasına geçsin.';
+    else msg='Harika! Kıpırdamadan durun...';
+    text('1. Oyuncu',vx+vw*0.26,vy+vh+fs*1.3,fs*0.7,'#ffd34d'); text('2. Oyuncu',vx+vw*0.74,vy+vh+fs*1.3,fs*0.7,'#7fd8ff');
+  } else {
+    const c=players[0]&&players[0].body.cur;
+    if(!c) msg='Kameranın karşısına geç. Seni göremiyorum.';
+    else if(!c.kneesVis) msg='Biraz geri git. Dizlerin de görünmeli.';
+    else if(c.hipX<=0.3) msg='Biraz sağa geç, kesikli kutunun ortasında dur.';
+    else if(c.hipX>=0.7) msg='Biraz sola geç, kesikli kutunun ortasında dur.';
+    else msg='Harika! Kıpırdamadan dur...';
+  }
   text(msg,W/2,H*0.14,fs*0.85,ok?'#7dff8a':'#fff','center',700);
   if(ok && S.calibOkSince){ const k=clamp((S.t-S.calibOkSince)/1.6,0,1); ctx.fillStyle='rgba(255,255,255,.2)'; ctx.fillRect(vx,vy+vh+16,vw,14); ctx.fillStyle='#5fd068'; ctx.fillRect(vx,vy+vh+16,vw*k,14); }
 }
 
 // ================== AKIŞ ==================
 function show(id){ ['menu','loading','over'].forEach(x=>$(x).classList.toggle('hidden', x!==id)); }
-function startCalib(){ show(null); resetGame(); S.mode='calib'; S.calibOkSince=0; say('Kameranın karşısına geç',true); }
-function startCountdown(){ show(null); S.mode='count'; S.countStart=now(); S.lastCount=-1; body.jumpUntil=0; }
+function startCalib(){ show(null); resetGame(); players.forEach(p=>{ p.body.base=null; p.body.cur=null; }); S.mode='calib'; S.calibOkSince=0; say('Kameranın karşısına geç',true); }
+function startTurn(){ S.mode='turn'; S.turn={phase:'wait', start:now(), backSince:0, frontSince:0, lastCap:0}; say('Şimdi arkanı dön',true); }
+function startCountdown(){ show(null); S.mode='count'; S.countStart=now(); S.lastCount=-1; players.forEach(p=>p.body.jumpUntil=0); }
 function endGame(){
   S.mode='over';
   if(S.score>best){ best=S.score; try{ localStorage.setItem('ormanKosusuBest',best); }catch(e){} }
+  saveP();
+  const keys=['run','jump','duck','lane','pose','hand','coin'];
+  if(players.length===2){
+    const [a,b]=players;
+    $('bigScore').textContent=a.score+'  -  '+b.score;
+    $('bestLine').textContent = a.score===b.score ? 'Berabere! İkiniz de harikaydınız.' : (a.score>b.score?'1. Oyuncu':'2. Oyuncu')+' kazandı!';
+    let rows=''; for(const k of keys){ const r1=a.stats[k], r2=b.stats[k];
+      rows+=`<tr><td>${r1.label}</td><td>${r1.ok}</td><td class="${r1.miss?'neg':''}">${r1.miss}</td><td>${r2.ok}</td><td class="${r2.miss?'neg':''}">${r2.miss}</td></tr>`; }
+    $('report').innerHTML=`<thead><tr><th rowspan="2">Hareket</th><th colspan="2">1. Oyuncu</th><th colspan="2">2. Oyuncu</th></tr><tr><th>Başarılı</th><th>Kaçırılan</th><th>Başarılı</th><th>Kaçırılan</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Puan</td><td colspan="2">${a.score}</td><td colspan="2">${b.score}</td></tr></tfoot>`;
+    if(Math.max(a.score,b.score)>best){ best=Math.max(a.score,b.score); try{ localStorage.setItem('ormanKosusuBest',best); }catch(e){} }
+  } else {
   $('bigScore').textContent=S.score; $('bestLine').textContent='En iyi puan: '+best;
-  const st=S.stats, keys=['run','jump','duck','lane','pose','hand','coin']; let rows='', tOk=0, tMiss=0;
+  const st=S.stats; let rows='', tOk=0, tMiss=0;
   for(const k of keys){ const r=st[k]; tOk+=r.ok; tMiss+=r.miss; rows+=`<tr><td>${r.label}</td><td>${r.ok}</td><td class="${r.miss?'neg':''}">${r.miss}</td></tr>`; }
   $('report').innerHTML=`<thead><tr><th>Hareket</th><th>Başarılı</th><th>Kaçırılan</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Toplam (kazanılan +${st.plus} / kaybedilen ${st.minus})</td><td>${tOk}</td><td>${tMiss}</td></tr></tfoot>`;
-  show('over'); say('Tur bitti. Puanın '+S.score,true); sfx.good();
+  }
+  show('over'); say(players.length===2?'Tur bitti. '+$('bestLine').textContent:'Tur bitti. Puanın '+S.score,true); sfx.good();
 }
 async function waitAssets(){ if(loadPct<100){ show('loading'); $('loadMsg').textContent='Orman yükleniyor...'; } await assetsReady; }
 assetsReady.then(()=>{ $('loadLine').textContent = loadErr ? 'Bazı görseller yüklenemedi, oyun basit görünümle çalışır.' : 'Orman hazır!'; });
@@ -1194,8 +1466,11 @@ $('btnAgain').onclick = ()=>{ audioInit(); if(S.keyboard){ resetGame(); startCou
 $('btnMenu').onclick = ()=>{ clearObjs(); S.mode='menu'; show('menu'); };
 $('btnMusic').onclick = ()=>{ audioInit(); musicToggle(); $('btnMusic').blur(); };
 window.__dbg={S,spawnObstacle,buildMesh,body};
-document.querySelectorAll('.hero').forEach(b=>b.onclick=()=>{ setHero(b.dataset.hero); audioInit(); say(b.dataset.hero==='girl'?'Kız oyuncu seçildi':'Erkek oyuncu seçildi',true); });
+document.querySelectorAll('.hero[data-hero]').forEach(b=>b.onclick=()=>{ setHero(b.dataset.hero); audioInit(); say(b.dataset.hero==='girl'?'Kız oyuncu seçildi':'Erkek oyuncu seçildi',true); });
 setHero(heroKind);
+function setNP(n){ NP=n; try{ localStorage.setItem('ormanKosusuNP',String(n)); }catch(e){} document.querySelectorAll('.np').forEach(b=>b.classList.toggle('sel', +b.dataset.np===n)); }
+document.querySelectorAll('.np').forEach(b=>b.onclick=()=>{ setNP(+b.dataset.np); audioInit(); say(+b.dataset.np===2?'İki oyuncu':'Tek oyuncu',true); });
+setNP(NP);
 updMusicBtn();
 if(IS_TOUCH){ $('btnKb').textContent='Dokunarak Dene'; $('menuTip').textContent='Telefonu yan çevirip bir yere dayayın, 2-3 adım geri çekilin. Dokunarak modda: kaydırarak şerit değiştir, yukarı zıpla, aşağı eğil.'; }
 resetGame();
