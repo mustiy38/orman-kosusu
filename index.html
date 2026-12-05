@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b2a1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Orman Koşusu - Hareket Oyunu</title>
 <style>
 html,body{margin:0;height:100%;background:#0b2a1f;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;user-select:none}
@@ -1083,10 +1090,15 @@ let wakeLock = null;
 async function keepAwake(){ try{ if('wakeLock' in navigator){ wakeLock = await navigator.wakeLock.request('screen'); } }catch(e){} }
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && S.mode!=='menu') keepAwake(); });
 async function goFullscreen(){
-  if(!IS_TOUCH) return;
-  try{ if(!document.fullscreenElement) await document.documentElement.requestFullscreen({navigationUI:'hide'}); }catch(e){}
-  try{ await screen.orientation.lock('landscape'); }catch(e){}
+  try{ if(!document.fullscreenElement){ const el=document.documentElement; await (el.requestFullscreen ? el.requestFullscreen({navigationUI:'hide'}) : el.webkitRequestFullscreen && el.webkitRequestFullscreen()); } }catch(e){}
+  if(IS_TOUCH){ try{ await screen.orientation.lock('landscape'); }catch(e){} }
 }
+// ilk dokunuş / tıklama / tuş ile kendiliğinden tam ekran (tarayıcılar bir kullanıcı hareketi ister)
+const autoFS=()=>{ goFullscreen(); audioInit(); };
+addEventListener('pointerdown', autoFS, {capture:true});
+addEventListener('keydown', autoFS, {capture:true});
+// tam ekrandan çıkılırsa sonraki dokunuşta tekrar tam ekrana geç
+document.addEventListener('fullscreenchange', ()=>{ if(!document.fullscreenElement && S.mode!=='menu' && S.mode!=='over' && S.mode!=='play'){ /* sonraki dokunuşta tekrar */ } });
 // dokunmatik kontrol (kamerasız deneme): kaydır = şerit / zıpla / eğil, dokun = altın veya poz
 let touch0=null;
 hud.addEventListener('touchstart', e=>{ const t=e.changedTouches[0]; touch0={x:t.clientX,y:t.clientY}; mouse={x:t.clientX/W,y:t.clientY/H,v:1}; }, {passive:true});
