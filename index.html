@@ -97,12 +97,12 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero scn" data-scn="wall"><i style="background:radial-gradient(circle,#fff 0 8%,#ff3f7a 9% 40%,#3d6bff 41%)"></i>Poz Duvarı</button>
   </div>
   <div id="songRow" class="hidden"><span>Şarkı:</span>
-    <button class="hero sng" data-sng="neon">Neon Koşu</button>
-    <button class="hero sng" data-sng="zip">Zıp Zıp</button>
-    <button class="hero sng" data-sng="hizli">Hızlı Adımlar</button>
-    <button class="hero sng" data-sng="tren">Ritim Treni</button>
+    <button class="hero sng" data-sng="neon" style="display:none">Neon Koşu</button>
+    <button class="hero sng" data-sng="zip" style="display:none">Zıp Zıp</button>
+    <button class="hero sng" data-sng="hizli" style="display:none">Hızlı Adımlar</button>
+    <button class="hero sng" data-sng="tren" style="display:none">Ritim Treni</button>
     <button class="hero sng" data-sng="jbl" id="btnJbl">JBL</button>
-    <button class="hero sng" data-sng="own" id="btnOwn">Kendi şarkım…</button>
+    <button class="hero sng" data-sng="own" id="btnOwn" style="display:none">Kendi şarkım…</button>
     <input type="file" id="songFile" accept="audio/*" style="display:none">
   </div>
   <div id="selRow">
@@ -2343,7 +2343,7 @@ document.querySelectorAll('.sng').forEach(b=>b.onclick=()=>{ audioInit(); const 
   if(id==='own' || (id==='jbl' && !USR.jbl)){ pickFor=id; $('songFile').click(); return; } setSong(id); });
 $('btnJbl').oncontextmenu=(e)=>{ e.preventDefault(); pickFor='jbl'; $('songFile').click(); };
 $('songFile').onchange=async (e)=>{ const f=e.target.files[0]; if(!f) return; show('loading'); $('loadMsg').textContent='Şarkının ritmi bulunuyor...';
-  try{ const ab=await f.arrayBuffer(); const id=pickFor; USR[id]=await analyzeSong(null, ab.slice(0), f.name); idbPut(USR_KEY[id],{name:f.name, data:ab}); setSong(id); usrBtn(id); }
+  try{ const ab=await f.arrayBuffer(); const id=pickFor; USR[id]=await analyzeSong(null, ab.slice(0), f.name); idbPut(USR_KEY[id],{name:f.name, data:ab}); setSong(id); usrBtn(id); updSongRow(); }
   catch(err){ console.warn(err); $('menuErr').textContent='Bu müzik dosyası açılamadı. MP3 ya da M4A bir dosya deneyin.'; }
   show('menu'); e.target.value=''; };
 const wantUsr = isUserSong() ? songChoice : null; if(wantUsr) songChoice='neon';
@@ -2354,10 +2354,11 @@ setSong(songChoice); usrBtn('jbl');
   if(!j && JBL_EMBED){ try{ const bin=atob(JBL_EMBED), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); j={name:'JBL', data:u.buffer}; await idbPut('jbl',j); }catch(e){ console.warn(e); } }
   if(!j && o){ j=o; await idbPut('jbl',o); o=null; await idbPut('sarki',null); try{ if(localStorage.getItem('ormanKosusuSarki')==='own') localStorage.setItem('ormanKosusuSarki','jbl'); }catch(e){} }
   for(const [id,v] of [['jbl',j],['own',o]]){ if(!v||!v.data) continue; try{ USR[id]=await analyzeSong(null, v.data, v.name); usrBtn(id); }catch(e){ console.warn(e); } }
-  const want = wantUsr==='own' && !USR.own && USR.jbl ? 'jbl' : wantUsr;
-  if(want && USR[want]) setSong(want);
+  // yalnız JBL: cihazda varsa her zaman o çalar; yoksa JBL bir kez seçilene kadar yedek ritim
+  if(USR.jbl) setSong('jbl'); else setSong('neon');
+  updSongRow();
 })();
-function updSongRow(){ $('songRow').classList.toggle('hidden', !isDance());  }
+function updSongRow(){ $('songRow').classList.toggle('hidden', !isDance() || !!USR.jbl);  }
 await setTheme(themeId); updSongRow();
 kayit('açılış');
 updMusicBtn();
