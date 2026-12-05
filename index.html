@@ -748,6 +748,7 @@ const SONGS=[
   {id:'tren', name:'Ritim Treni', bpm:96, bars:36, key:55, prog:[0,7,5,7], scale:[0,2,4,5,7,9,12], lead:'triangle', bass:'triangle', mel:[0,-1,2,-1,4,-1,2,-1,5,-1,4,-1,2,-1,0,-1], drums:'train'},
 ];
 let songChoice='neon'; try{ const v=localStorage.getItem('ormanKosusuSarki'); if(v && (v==='own' || v==='jbl' || SONGS.some(s=>s.id===v))) songChoice=v; }catch(e){}
+const JBL_EMBED=null;
 const USR={own:null, jbl:null}; // cihazda kayıtlı şarkılar {name, buffer, beats, bpm}
 const USR_KEY={own:'sarki', jbl:'jbl'}, USR_LABEL={own:'Kendi şarkım', jbl:'JBL'};
 function isUserSong(id=songChoice){ return id==='own'||id==='jbl'; }
@@ -868,17 +869,19 @@ function songOnMiss(){
 function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.src){ try{ SNG.src.stop(); }catch(e){} SNG.src=null; } }
 function songName(){ return isUserSong() ? (songChoice==='jbl'?'JBL':(userSong()?userSong().name:'Kendi şarkın')) : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
 
-const D={posX:0, lastPad:-1, lastStepT:-9, hand:[{up:false},{up:false}], comboP:[0,0], ratingP:[null,null], tiles:[], fx:[], chart:[], ci:0, step:[-99,-99,-99,-99], foot:[{pad:-1,lift:false},{pad:-1,lift:false}], combo:0, best:0, rating:null, pose:null, nextPose:12};
-function danceReset(){ for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.chart=[]; D.ci=0; D.step=[-99,-99,-99,-99]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=12; D.posX=0; D.lastPad=-1; D.lastStepT=-9; D.foot=[]; D.hand=[{up:false},{up:false}]; D.comboP=[0,0]; D.ratingP=[null,null]; D.banner=null; songStop(); if(dance) dance.layoutPads(); }
-function danceStep(p,t){ D.step[p]=t; D.lastPad=p; D.lastStepT=S.t; D.lastStepP=D.lastStepP||[-9,-9]; D.lastStepP[danceOwner(p)]=S.t; if(S.keyboard && p>=2){ kb.pose=p===2?'left':'right'; clearTimeout(D.kbT); D.kbT=setTimeout(()=>{ kb.pose=null; },350); } }
+const D={posX:0, lastPad:-1, lastStepT:-9, hand:[{up:false},{up:false}], comboP:[0,0], ratingP:[null,null], tiles:[], fx:[], chart:[], ci:0, step:[-99,-99,-99,-99], side:[-1,-1], foot:[{pad:-1,lift:false},{pad:-1,lift:false}], combo:0, best:0, rating:null, pose:null, nextPose:12};
+function danceReset(){ for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.chart=[]; D.ci=0; D.step=[-99,-99,-99,-99]; D.side=[-1,-1]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=12; D.posX=0; D.lastPad=-1; D.lastStepT=-9; D.foot=[]; D.hand=[{up:false},{up:false}]; D.comboP=[0,0]; D.ratingP=[null,null]; D.banner=null; songStop(); if(dance) dance.layoutPads(); }
+function danceX(){ const sd=D.side?D.side[PI]:-1, L=DPAD(), off=players.length===2?2*PI:0; if(sd>=0) return L[off+sd].x; return players.length===2?(PI?1.2:-1.2):0; }
+function danceStep(p,t){ D.step[p]=t; if(p<2 && players.length<2) D.side[0]=p; if(players.length===2) D.side[p<2?0:1]=p%2; D.lastPad=p; D.lastStepT=S.t; D.lastStepP=D.lastStepP||[-9,-9]; D.lastStepP[danceOwner(p)]=S.t; if(S.keyboard && p>=2){ kb.pose=p===2?'left':'right'; clearTimeout(D.kbT); D.kbT=setTimeout(()=>{ kb.pose=null; },350); } }
 function dancePadOf(x){ const B=body.base; if(!B) return -1; const r=(x-B.hipX)/Math.max(0.03,B.shW); return r<-0.95?0 : r<0?1 : r<0.95?2 : 3; }
 function danceSense(t){
   const c=body.cur, B=body.base; if(!c||!B||!c.la) return;
   const T=B.torso; const base=B.ankY ?? Math.max(c.la.y,c.ra.y); const off=players.length===2?2*PI:0;
-  // ayaklar: sol ayak -> ilk sıra, sağ ayak -> ikinci sıra (kaldırınca ve basınca)
-  [c.la,c.ra].forEach((a,k)=>{ if(a.v<0.35) return; const f=D.foot[PI*2+k]||(D.foot[PI*2+k]={lift:false});
-    if(!f.lift && a.y < base-0.08*T){ f.lift=true; danceStep(off+k,t); }
-    else if(f.lift && a.y > base-0.04*T){ f.lift=false; danceStep(off+k,t); } });
+  // sağa-sola kayma: kalça başlangıç yerinin solundaysa sol şerit, sağındaysa sağ şerit
+  const dx=c.hipX-B.hipX, th=0.3*B.shW, hy=0.1*B.shW; let sd=D.side[PI];
+  if(dx<-(th+hy)) sd=0; else if(dx>th+hy) sd=1; else if(Math.abs(dx)<th-hy) sd=-1;
+  if(sd!==D.side[PI]){ D.lastStepP=D.lastStepP||[-9,-9]; D.lastStepP[PI]=S.t; }
+  D.side[PI]=sd; if(sd>=0) D.step[off+sd]=t;
   // eller (yalnız tek oyuncu): bilek omuzun üstüne çıkınca
   if(players.length<2){
     [[c.lw,c.ls,2],[c.rw,c.rs,3]].forEach(([w,sh,pad])=>{ const h=D.hand[pad-2]; const up=w.v>0.4 && w.y < sh.y-(isNeon()?0.02:0.15)*T;
@@ -895,6 +898,7 @@ function danceUpdate(dt){
   if(!SNG.playing) songStart();
   const t=songTime();
   if(!S.keyboard) forEachPlayer(()=>danceSense(t));
+  else for(let i=0;i<players.length;i++){ const sd=D.side[i]; if(sd>=0) D.step[(players.length===2?2*i:0)+sd]=t; }
   // kareleri şarkı zamanına göre gönder
   while(D.ci<D.chart.length && D.chart[D.ci].t - DLEAD <= t){ const c=D.chart[D.ci++];
     if(c.dodge){ const side=c.dodge==='L'?-1:1; const g=new THREE.Group(); g.add(new THREE.LineSegments(dance.dodgeGeo, dance.dodgeMats[side<0?0:1])); g.add(new THREE.Mesh(dance.dodgeBox, dance.dodgeFill)); g.position.set(side*1.35,1.5,-40); scene.add(g); D.tiles.push({dodge:c.dodge, tHit:c.t, mesh:g, born:c.t-DLEAD}); continue; }
@@ -963,8 +967,8 @@ function drawDanceHUD(fs){
     text(String(D.comboP[i]), cx, cy, fs*1.9, '#ffffff'); text('KOMBO', cx, cy+fs*1.2, fs*0.45, '#d7d0ff');
     const r=D.ratingP[i]; if(r && S.t-r.t<0.8){ const k=(S.t-r.t)/0.8; ctx.globalAlpha=1-k; text(r.txt, cx, H*0.55, fs*0.9*(1+0.2*(1-k)), r.col); ctx.globalAlpha=1; }
   }
-  const hint = two ? 'Soldaki iki sıra 1. oyuncunun, sağdaki iki sıra 2. oyuncunun ayakları'
-    : (S.keyboard ? (IS_TOUCH ? 'Alt yarı: ayaklar · üst yarı: '+(isNeon()?'yumruklar':'eller') : '← → ayaklar · Q E '+(isNeon()?'yumruklar':'eller')) : (isNeon()?'Ayağını kaldır · yumruk at · kutudan kaç':'Ayağını kaldır / elini kaldır · doğru yaptıkça şarkı çalar'));
+  const hint = two ? 'Soldaki iki şerit 1. oyuncunun, sağdaki iki şerit 2. oyuncunun · sağa-sola kayarak bas'
+    : (S.keyboard ? (IS_TOUCH ? 'Alt yarı: sola-sağa kay · üst yarı: '+(isNeon()?'yumruklar':'eller') : '← → sağa-sola kay · Q E '+(isNeon()?'yumruklar':'eller')) : (isNeon()?'Sağa-sola kayarak şeride bas · yumruk at':'Sağa-sola kayarak şeride bas · elini kaldır · doğru yaptıkça şarkı çalar'));
   text(hint, W/2, H-24, fs*0.45, '#d7d0ff', 'center', 600);
 }
 
@@ -1528,8 +1532,8 @@ function animateKidOne(dt){
   K.head.rotation.x = -K.spine.rotation.x*0.6 + (S.hitFlash>0.2?Math.sin(t*40)*0.15:0);
   if(K.tail){ K.tail.rotation.x=lerp(K.tail.rotation.x, 0.5+(running?Math.sin(p*2)*0.3:0)+(jumping?-0.6:0), k); K.tail.rotation.z=running?Math.sin(p)*0.25:0; }
   const tx=trackX(PI)+((S.mode==='play'||S.mode==='paused')?S.px*laneW():0);
-  const vx=((isDance()?(players.length===2?(PI?1.2:-1.2):0):tx)-K.root.position.x);
-  K.root.position.x=lerp(K.root.position.x,isDance()?(players.length===2?(PI?1.2:-1.2):0):tx,Math.min(1,dt*14)); K.root.position.z=isDance()?0.5:0;
+  const vx=((isDance()?danceX():tx)-K.root.position.x);
+  K.root.position.x=lerp(K.root.position.x,isDance()?danceX():tx,Math.min(1,dt*14)); K.root.position.z=isDance()?0.5:0;
   if(isDance()){ const hk=(S.t-((D.lastStepP||[])[PI]??-9))/0.28; g.rootY = (hk>=0&&hk<1)? Math.sin(Math.PI*hk)*0.3 : 0; }
   if(K.faded!==isDance()){ K.faded=isDance(); K.root.traverse(o=>{ if(o.material){ o.material.transparent=K.faded; o.material.opacity=K.faded?0.78:1; o.material.needsUpdate=true; } }); }
   K.root.position.y=lerp(K.root.position.y,g.rootY,Math.min(1,dt*20));
@@ -1652,7 +1656,7 @@ function updatePlayerView(dt){
       cutMesh.position.y = PH/2*cutMesh.scale.y + jy;
       blob.scale.setScalar(1-jy*0.4);
     } else if(cutMat.map!==cutTex){ cutMat.map=cutTex; cutMat.needsUpdate=true; cutMesh.customDepthMaterial=frontDepth; cutMesh.scale.y=1; cutMesh.position.y=PH/2; }
-    const tx=isDance()? (players.length===2?(PI?1.2:-1.2):0) : trackX(PI)+((S.mode==='play'||S.mode==='paused')?S.px*laneW():0);
+    const tx=isDance()? danceX() : trackX(PI)+((S.mode==='play'||S.mode==='paused')?S.px*laneW():0);
     cutMesh.position.x += (tx-cutMesh.position.x)*Math.min(1,dt*12);
     cutMesh.position.z = isDance()? 0.5 : 0;
     if(isDance()){ const hk=(S.t-((D.lastStepP||[])[PI]??-9))/0.28; cutMesh.position.y = PH/2 + (hk>=0&&hk<1? Math.sin(Math.PI*hk)*0.25:0); }
@@ -2340,6 +2344,7 @@ setSong(songChoice); usrBtn('jbl');
 // cihazda kayıtlı şarkıları hatırla. JBL ilk kez: daha önce "Kendi şarkım" olarak yüklenen şarkı JBL olur.
 (async()=>{
   let j=await idbGet('jbl'), o=await idbGet('sarki');
+  if(!j && JBL_EMBED){ try{ const bin=atob(JBL_EMBED), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); j={name:'JBL', data:u.buffer}; await idbPut('jbl',j); }catch(e){ console.warn(e); } }
   if(!j && o){ j=o; await idbPut('jbl',o); o=null; await idbPut('sarki',null); try{ if(localStorage.getItem('ormanKosusuSarki')==='own') localStorage.setItem('ormanKosusuSarki','jbl'); }catch(e){} }
   for(const [id,v] of [['jbl',j],['own',o]]){ if(!v||!v.data) continue; try{ USR[id]=await analyzeSong(null, v.data, v.name); usrBtn(id); }catch(e){ console.warn(e); } }
   const want = wantUsr==='own' && !USR.own && USR.jbl ? 'jbl' : wantUsr;
