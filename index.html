@@ -45,6 +45,8 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 #scnRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:2px 0 6px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
 .scn{flex-direction:row!important;gap:8px!important;padding:6px 14px!important;font-size:15px!important}
 .scn i{display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.2)}
+#songRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:2px 0 6px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
+.sng{padding:6px 14px!important;font-size:15px!important}
 #selRow{display:flex;flex-wrap:wrap;justify-content:center;column-gap:30px}
 #npRow{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0 6px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
 #avRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 6px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
@@ -87,6 +89,14 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero scn" data-scn="snow"><i style="background:linear-gradient(#cfe5f3,#ffffff)"></i>Karlı Dağ</button>
     <button class="hero scn" data-scn="beach"><i style="background:linear-gradient(#8fd3f7,#e8cf98)"></i>Tropik Ada</button>
     <button class="hero scn" data-scn="dance"><i style="background:linear-gradient(90deg,#ff2f78,#3d6bff)"></i>Dans</button>
+  </div>
+  <div id="songRow" class="hidden"><span>Şarkı:</span>
+    <button class="hero sng" data-sng="neon">Neon Koşu</button>
+    <button class="hero sng" data-sng="zip">Zıp Zıp</button>
+    <button class="hero sng" data-sng="hizli">Hızlı Adımlar</button>
+    <button class="hero sng" data-sng="tren">Ritim Treni</button>
+    <button class="hero sng" data-sng="own" id="btnOwn">Kendi şarkım…</button>
+    <input type="file" id="songFile" accept="audio/*" style="display:none">
   </div>
   <div id="selRow">
   <div id="npRow"><span>Oyuncu sayısı:</span>
@@ -655,8 +665,101 @@ async function buildDance(){
     activate(){ renderer.toneMapping=THREE.NoToneMapping; scene.environment=null; scene.background=sky; scene.fog=new THREE.Fog(0x050308,20,70);
       hemi.intensity=1.2; sun.intensity=0.6; setShadow(512,{left:-4,right:4,top:6,bottom:-6,near:1,far:40}); } };
 }
-const D={tiles:[], fx:[], next:0, step:[-9,-9,-9,-9], foot:[{pad:-1,lift:false},{pad:-1,lift:false}], combo:0, best:0, rating:null, pose:null, nextPose:10};
-function danceReset(){ for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.next=S.t+1.5; D.step=[-9,-9,-9,-9]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=S.t+12; D.foot.forEach(f=>{f.pad=-1;f.lift=false;}); }
+// ================== DANS: ŞARKILAR VE RİTİM ==================
+// Hazır şarkılar oyun içinde sentezlenir (telifsiz, özgün). Kareler şarkının vuruşlarına göre önceden hesaplanır.
+const NOTE=(n)=>440*Math.pow(2,(n-69)/12);
+const SONGS=[
+  {id:'neon', name:'Neon Koşu', bpm:124, bars:52, key:57, prog:[0,-4,3,-2], scale:[0,3,5,7,10,12], lead:'square', bass:'sawtooth', mel:[0,-1,2,1,-1,3,-1,2,4,-1,3,2,-1,1,0,-1], drums:'four'},
+  {id:'zip', name:'Zıp Zıp', bpm:108, bars:44, key:60, prog:[0,5,7,5], scale:[0,2,4,7,9,12], lead:'triangle', bass:'square', mel:[0,2,4,-1,2,-1,4,5,4,2,-1,0,2,-1,1,-1], drums:'bounce'},
+  {id:'hizli', name:'Hızlı Adımlar', bpm:138, bars:60, key:62, prog:[0,-2,-4,-5], scale:[0,3,5,7,10,12], lead:'sawtooth', bass:'sawtooth', mel:[4,-1,3,4,-1,2,3,-1,1,2,-1,0,1,3,-1,5], drums:'four'},
+  {id:'tren', name:'Ritim Treni', bpm:96, bars:36, key:55, prog:[0,7,5,7], scale:[0,2,4,5,7,9,12], lead:'triangle', bass:'triangle', mel:[0,-1,2,-1,4,-1,2,-1,5,-1,4,-1,2,-1,0,-1], drums:'train'},
+];
+let songChoice='neon'; try{ const v=localStorage.getItem('ormanKosusuSarki'); if(v && (v==='own' || SONGS.some(s=>s.id===v))) songChoice=v; }catch(e){}
+let ownSong=null; // {name, buffer, beats:[{t,s}], bpm}
+const SNG={playing:false, start:0, timer:null, src:null, song:null, next:0, step:0, dur:0};
+function songTime(){ return AC ? AC.currentTime - SNG.start : 0; }
+function songEnd(){ return SNG.dur; }
+function songScheduleBuiltin(){
+  const sg=SNG.song, sp=60/sg.bpm/4, total=sg.bars*16;
+  while(SNG.step<total && SNG.next < AC.currentTime+0.15){
+    const st=SNG.step, t=SNG.next, bar=Math.floor(st/16), s=st%16;
+    const root=sg.key+sg.prog[bar%4];
+    const intro=bar<4, outro=bar>=sg.bars-2, chorus=(bar%16)>=8;
+    if(!outro || s<8){
+      if(sg.drums==='four'){ if(s%4===0) mKick(t); if(s===4||s===12) mNoise(t,0.15,0.35,'bandpass',1800); if(s%2===1) mNoise(t,0.04,chorus?0.16:0.1,'highpass',7000); }
+      if(sg.drums==='bounce'){ if(s===0||s===6||s===10) mKick(t); if(s===4||s===12) mNoise(t,0.14,0.32,'bandpass',2000); if(s%2===0) mNoise(t,0.03,0.1,'highpass',8000); }
+      if(sg.drums==='train'){ if(s%4===0) mKick(t); mNoise(t,0.05,s%2?0.06:0.13,'highpass',5000); if(s===8) mTone(NOTE(root+24),t,0.25,'triangle',0.05); }
+      if(!intro && s%2===0) mTone(NOTE(root-12+(s%4===2?12:0)), t, 0.18, sg.bass, 0.2, 700);
+      const n=sg.mel[s]; if(!intro && n>=0){ const sc=sg.scale[n%sg.scale.length]; mTone(NOTE(root+12+sc+(chorus?12:0)), t, 0.15, sg.lead, chorus?0.06:0.045, 2800); }
+      if(s===0) mTone(NOTE(root), t, 1.8, 'triangle', 0.05);
+    }
+    SNG.next+=sp; SNG.step++;
+  }
+}
+function builtinChart(sg){
+  const sp=60/sg.bpm/4, chart=[]; let foot=0;
+  for(let st=0; st<sg.bars*16; st++){
+    const bar=Math.floor(st/16), s=st%16; if(bar<2 || bar>=sg.bars-2) continue;
+    const chorus=(bar%16)>=8, n=sg.mel[s];
+    let put = (bar<6) ? (s%8===0) : (s%4===0);
+    if(chorus && n>=0 && s%2===0 && s%4!==0 && Math.random()<0.45) put=true;
+    if(!put) continue;
+    const side = foot++%2, pad = side===0 ? (n>=3?0:1) : (n>=3?3:2);
+    chart.push({t:st*sp, pad:(n<0? (side?2:1) : pad)});
+  }
+  return chart;
+}
+async function analyzeSong(file){
+  audioInit();
+  const buf=await AC.decodeAudioData(await file.arrayBuffer());
+  const SR=11025, hop=256, hs=hop/SR;
+  const off=new OfflineAudioContext(1, Math.ceil(Math.min(buf.duration,300)*SR), SR);
+  const src=off.createBufferSource(); src.buffer=buf; const lp=off.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=180;
+  src.connect(lp).connect(off.destination); src.start(); const low=(await off.startRendering()).getChannelData(0);
+  const N=Math.floor(low.length/hop), e=new Float32Array(N), o=new Float32Array(N);
+  for(let i=0;i<N;i++){ let a=0; for(let k=0;k<hop;k++){ const v=low[i*hop+k]; a+=v*v; } e[i]=Math.sqrt(a/hop); }
+  for(let i=1;i<N;i++) o[i]=Math.max(0,e[i]-e[i-1]);
+  // tempo: otokorelasyon (70-170 BPM, 100-130 arası hafif tercih)
+  let bestLag=0, bestV=-1;
+  for(let bpm=70; bpm<=170; bpm+=0.5){ const lag=60/bpm/hs; let v=0, n=0;
+    for(let i=0;i+lag<N;i+=1){ const j=Math.round(i+lag); v+=o[i]*o[j]; n++; }
+    v=v/Math.max(1,n)*(1+0.15*Math.exp(-Math.pow((bpm-118)/30,2)));
+    if(v>bestV){ bestV=v; bestLag=lag; } }
+  // faz
+  let bestOff=0, bv=-1; for(let off2=0; off2<bestLag; off2++){ let v=0; for(let p=off2;p<N;p+=bestLag) v+=o[Math.round(p)]||0; if(v>bv){ bv=v; bestOff=off2; } }
+  // ince ayar: ±4 BPM aralığında tüm şarkı boyunca en iyi oturan tempo ve faz
+  { const b0=60/(bestLag*hs); let bb=-1;
+    for(let bpm=b0-4; bpm<=b0+4; bpm+=0.1){ const lag=60/bpm/hs;
+      for(let off2=0; off2<lag; off2+=1){ let v=0; for(let p=off2;p<N;p+=lag) v+=o[Math.round(p)]||0; if(v>bb){ bb=v; bestLag=lag; bestOff=off2; } } } }
+  const beats=[]; const mean=o.reduce((a,b)=>a+b,0)/N;
+  for(let p=bestOff;p<N;p+=bestLag){ let i=Math.round(p), m=i; for(let d=-2;d<=2;d++){ if((o[i+d]||0)>(o[m]||0)) m=i+d; } beats.push({t:m*hs, s:(o[m]||0)/(mean*4+1e-9)}); }
+  return {name:file.name.replace(/\.[^.]+$/,''), buffer:buf, beats, bpm:Math.round(60/(bestLag*hs))};
+}
+function ownChart(os){
+  const chart=[]; let foot=0; const half=(60/os.bpm)/2;
+  os.beats.forEach((b,i)=>{ if(b.t<3 || b.t>os.buffer.duration-3) return;
+    const strong=b.s>0.6; if(i<8 && i%2) return;
+    const side=foot++%2; chart.push({t:b.t, pad: side===0 ? (strong?0:1) : (strong?3:2)});
+    if(b.s>1.4 && i%4===2) chart.push({t:b.t+half, pad: side===0?2:1}); });
+  return chart;
+}
+function songStart(){
+  audioInit(); musicStop();
+  SNG.start=AC.currentTime+0.4; SNG.playing=true;
+  if(songChoice==='own' && ownSong){
+    const s=AC.createBufferSource(); s.buffer=ownSong.buffer; s.connect(mOut()); s.start(SNG.start); SNG.src=s;
+    SNG.dur=Math.min(ownSong.buffer.duration,300); D.chart=ownChart(ownSong); SNG.song=null;
+  } else {
+    const sg=SONGS.find(s=>s.id===songChoice)||SONGS[0]; SNG.song=sg; SNG.next=SNG.start; SNG.step=0; SNG.dur=sg.bars*16*(60/sg.bpm/4);
+    D.chart=builtinChart(sg); clearInterval(SNG.timer); SNG.timer=setInterval(songScheduleBuiltin,25);
+  }
+  D.ci=0;
+}
+function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.src){ try{ SNG.src.stop(); }catch(e){} SNG.src=null; } }
+function songName(){ return songChoice==='own' ? (ownSong?ownSong.name:'Kendi şarkın') : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
+
+const D={tiles:[], fx:[], chart:[], ci:0, step:[-99,-99,-99,-99], foot:[{pad:-1,lift:false},{pad:-1,lift:false}], combo:0, best:0, rating:null, pose:null, nextPose:12};
+function danceReset(){ for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.chart=[]; D.ci=0; D.step=[-99,-99,-99,-99]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=12; D.foot.forEach(f=>{f.pad=-1;f.lift=false;}); songStop(); }
 function dancePadOf(x){ const B=body.base; if(!B) return -1; const r=(x-B.hipX)/Math.max(0.03,B.shW); return r<-0.95?0 : r<0?1 : r<0.95?2 : 3; }
 function danceSense(t){
   const c=body.cur, B=body.base; if(!c||!B||!c.la) return;
@@ -666,23 +769,21 @@ function danceSense(t){
     else if(f.lift && a.y > base-0.05*T){ f.lift=false; if(p>=0) D.step[p]=t; }
     if(p>=0 && p!==f.pad && !f.lift){ if(f.pad>=0) D.step[p]=t; f.pad=p; } });
 }
-function danceSpawn(t){
-  const L=S.level, gap=Math.max(0.5, 1.05-L*0.07);
-  if(t<D.next) return; D.next=t+gap*(Math.random()<0.2?2:1);
-  const pad=Math.floor(Math.random()*4);
-  const m=new THREE.Mesh(dance.tileGeo, dance.tileMats[pad]); m.position.set(DPAD_X[pad],0.06,-40); scene.add(m);
-  D.tiles.push({pad, tHit:t+40/DTRAVEL, mesh:m, born:t});
-  if(L>=3 && Math.random()<0.18){ let p2=(pad+2)%4; const m2=new THREE.Mesh(dance.tileGeo, dance.tileMats[p2]); m2.position.set(DPAD_X[p2],0.06,-40); scene.add(m2); D.tiles.push({pad:p2,tHit:t+40/DTRAVEL,mesh:m2,born:t}); }
-}
+const DLEAD=40/DTRAVEL;
 function danceBurst(pad, good){
   const m=new THREE.Mesh(dance.ringGeo, new THREE.MeshBasicMaterial({color:good?(pad<2?0x19e6c8:0xff3fd2):0xff4a3a, transparent:true, opacity:1, side:THREE.DoubleSide, depthWrite:false}));
   m.rotation.x=-Math.PI/2; m.position.set(DPAD_X[pad],0.15,0.2); scene.add(m); D.fx.push({m, t:S.t});
   dance.pads[pad].fill.material.opacity=0.55;
 }
 function danceUpdate(dt){
-  const t=S.t;
+  const t=songTime();
+  if(!SNG.playing) songStart();
   if(!S.keyboard) danceSense(t);
-  danceSpawn(t);
+  // kareleri şarkı zamanına göre gönder
+  while(D.ci<D.chart.length && D.chart[D.ci].t - DLEAD <= t){ const c=D.chart[D.ci++];
+    const m=new THREE.Mesh(dance.tileGeo, dance.tileMats[c.pad]); m.position.set(DPAD_X[c.pad],0.06,-40); scene.add(m); D.tiles.push({pad:c.pad, tHit:c.t, mesh:m, born:c.t-DLEAD}); }
+  // vuruşa göre neon nabzı
+  const beatLen=SNG.song?60/SNG.song.bpm:(ownSong?60/ownSong.bpm:0.5); const ph=(t%beatLen)/beatLen; dance.G.children.forEach(()=>{});
   for(const tile of D.tiles){
     tile.mesh.position.z = -(tile.tHit-t)*DTRAVEL + 0.2;
     if(tile.done) continue;
@@ -691,24 +792,24 @@ function danceUpdate(dt){
       tile.done=true; tile.mesh.visible=false; const e=Math.abs(s-tile.tHit);
       D.combo++; D.best=Math.max(D.best,D.combo);
       const great=e<0.13; const pts=(great?10:5)+Math.min(10,Math.floor(D.combo/5));
-      addScoreQuiet(pts,'step',true); D.rating={txt:great?'HARİKA':'İYİ', col:great?'#7dff8a':'#ffd34d', t};
-      danceBurst(tile.pad,true); sfx.coin();
-      D.step[tile.pad]=-9;
+      addScoreQuiet(pts,'step',true); D.rating={txt:great?'HARİKA':'İYİ', col:great?'#7dff8a':'#ffd34d', t:S.t};
+      danceBurst(tile.pad,true); D.step[tile.pad]=-99;
     } else if(t>tile.tHit+DWIN){
-      tile.done=true; D.combo=0; addScoreQuiet(-3,'step',false); D.rating={txt:'KAÇTI', col:'#ff6a5a', t}; danceBurst(tile.pad,false);
+      tile.done=true; D.combo=0; addScoreQuiet(-3,'step',false); D.rating={txt:'KAÇTI', col:'#ff6a5a', t:S.t}; danceBurst(tile.pad,false);
     }
   }
   for(const tile of D.tiles) if(t>tile.tHit+1) scene.remove(tile.mesh);
   D.tiles=D.tiles.filter(x=>t<=x.tHit+1);
-  for(const f of D.fx){ const k=(t-f.t)/0.6; f.m.scale.setScalar(1+k*1.8); f.m.material.opacity=Math.max(0,1-k); }
-  D.fx=D.fx.filter(f=>{ if(t-f.t>0.6){ scene.remove(f.m); return false; } return true; });
+  for(const f of D.fx){ const k=(S.t-f.t)/0.6; f.m.scale.setScalar(1+k*1.8); f.m.material.opacity=Math.max(0,1-k); }
+  D.fx=D.fx.filter(f=>{ if(S.t-f.t>0.6){ scene.remove(f.m); return false; } return true; });
   dance.pads.forEach(p=>{ p.fill.material.opacity=Math.max(0,p.fill.material.opacity-dt*2.5); });
-  // poz görevleri
-  if(!D.pose && t>D.nextPose){ D.pose={pose:POSES[Math.floor(Math.random()*POSES.length)].id, start:t, hold:0}; say(poseLabel(D.pose.pose)); }
+  // poz görevleri (şarkı zamanına göre)
+  if(!D.pose && t>D.nextPose && t<songEnd()-6){ D.pose={pose:POSES[Math.floor(Math.random()*POSES.length)].id, start:t, hold:0}; say(poseLabel(D.pose.pose)); }
   if(D.pose){
-    if(body.pose===D.pose.pose){ D.pose.hold+=dt; if(D.pose.hold>=0.4){ addScoreQuiet(15,'pose',true); D.rating={txt:'SÜPER POZ', col:'#7fd8ff', t}; sfx.good(); say('Harika!',true); D.pose=null; D.nextPose=t+rnd(10,15); } }
-    else if(t-D.pose.start>4){ addScoreQuiet(-3,'pose',false); D.rating={txt:'POZ KAÇTI', col:'#ff6a5a', t}; D.pose=null; D.nextPose=t+rnd(10,15); }
+    if(body.pose===D.pose.pose){ D.pose.hold+=dt; if(D.pose.hold>=0.4){ addScoreQuiet(15,'pose',true); D.rating={txt:'SÜPER POZ', col:'#7fd8ff', t:S.t}; sfx.good(); D.pose=null; D.nextPose=t+rnd(12,18); } }
+    else if(t-D.pose.start>4){ addScoreQuiet(-3,'pose',false); D.rating={txt:'POZ KAÇTI', col:'#ff6a5a', t:S.t}; D.pose=null; D.nextPose=t+rnd(12,18); }
   }
+  if(t>songEnd()+1.5){ songStop(); endGame(); }
 }
 function addScoreQuiet(n,key,ok){ S.score=Math.max(0,S.score+n); if(n>0) S.stats.plus+=n; else S.stats.minus+=n; if(key){ if(ok) S.stats[key].ok++; else S.stats[key].miss++; } if(n<0){ S.hitFlash=0.25; } }
 function drawDanceHUD(fs){
@@ -1396,7 +1497,7 @@ addEventListener('keydown', e=>{
   if(S.mode==='turn' && e.key===' '){ startCountdown(); return; }
   if(S.mode==='play' && (e.key==='p'||e.key==='P'||e.key==='Escape')){ S.mode='paused'; S.manualPause=true; return; }
   if(S.mode==='paused' && S.manualPause && (e.key==='p'||e.key==='P'||e.key==='Escape'||e.key===' ')){ S.mode='play'; S.manualPause=false; return; }
-  if(isDance() && S.mode==='play'){ const k={ArrowLeft:0,ArrowDown:1,ArrowUp:2,ArrowRight:3}[e.key]; if(k!==undefined){ D.step[k]=now(); e.preventDefault(); return; } }
+  if(isDance() && S.mode==='play'){ const k={ArrowLeft:0,ArrowDown:1,ArrowUp:2,ArrowRight:3}[e.key]; if(k!==undefined){ D.step[k]=songTime(); e.preventDefault(); return; } }
   if(e.key==='ArrowLeft') body.lane=Math.max(-1, body.lane-1);
   if(e.key==='ArrowRight') body.lane=Math.min(1, body.lane+1);
   if(e.key==='ArrowUp'||e.key===' '){ triggerJump(now()); e.preventDefault(); }
@@ -1431,7 +1532,7 @@ hud.addEventListener('touchend', e=>{
   const dx=t.clientX-touch0.x, dy=t.clientY-touch0.y, dist=Math.hypot(dx,dy); touch0=null;
   setTimeout(()=>{ mouse=null; }, 150);
   if(!S.keyboard || S.mode!=='play') return;
-  if(isDance()){ if(dist<40){ D.step[clamp(Math.floor(t.clientX/W*4),0,3)]=now(); } return; }
+  if(isDance()){ if(dist<40){ D.step[clamp(Math.floor(t.clientX/W*4),0,3)]=songTime(); } return; }
   if(dist<30){ const g=S.objs.find(o=>o.type==='gate' && !o.done && o.d<17); if(g){ kb.pose=g.pose; setTimeout(()=>{ kb.pose=null; }, 600); } return; }
   if(Math.abs(dx)>Math.abs(dy)) body.lane = clamp(body.lane + (dx>0?1:-1), -1, 1);
   else if(dy<0) triggerJump(now());
@@ -1448,7 +1549,7 @@ function loop(){
     body.pose=kb.pose; body.hands=mouse?[mouse]:[]; body.cur={shX:.5, shY:.4, torso:.25, hipX:.5};
   }
   update(dt);
-  const wantMusic = music.on && AC && (S.mode==='play'||S.mode==='count');
+  const wantMusic = music.on && AC && (S.mode==='play'||S.mode==='count') && !isDance();
   if(wantMusic) musicStart(); else musicStop();
   animateKid(dt);
   updateCamera(dt);
@@ -1515,6 +1616,7 @@ function update(dt){
     moveWorld(1.5*dt,dt); return;
   }
   if(S.mode==='paused'){
+    if(isDance() && AC && AC.state==='running' && SNG.playing) AC.suspend();
     if(!S.manualPause){
       if(players.every(p=>t-p.body.lastSeen<0.2)){ if(!S.seenSince) S.seenSince=t; if(t-S.seenSince>1){ S.mode='play'; say('Devam!',true);} }
       else S.seenSince=0;
@@ -1522,15 +1624,16 @@ function update(dt){
     return;
   }
   if(S.mode!=='play') return;
+  if(isDance() && AC && AC.state==='suspended' && SNG.playing) AC.resume();
   if(IS_TOUCH && H>W) return;
   if(!S.keyboard && players.some(p=>t-p.body.lastSeen>1.2)){ S.mode='paused'; S.manualPause=false; S.seenSince=0; say(players.length>1?'Sizi göremiyorum':'Seni göremiyorum',true); return; }
 
+  if(isDance()){ moveWorld(6*dt,dt); danceUpdate(dt); S.popups=S.popups.filter(p=>t-p.t<1.4); return; }
   S.playTime+=dt;
   const newLevel=Math.min(8, 1+Math.floor(S.playTime/LEVEL_SEC));
   if(newLevel>S.level){ S.level=newLevel; S.banner={txt:'Seviye '+newLevel+'!', t}; say('Seviye '+newLevel,true); sfx.good(); }
   if(S.playTime>=ROUND_SEC){ endGame(); return; }
 
-  if(isDance()){ moveWorld(6*dt,dt); danceUpdate(dt); S.popups=S.popups.filter(p=>t-p.t<1.4); return; }
   const base=Math.min(12.5, 7 + (S.level-1)*0.8);
   const avgRun = players.reduce((a,p)=>a+p.body.run,0)/Math.max(1,players.length);
   S.speed = base*(S.keyboard?1:(0.6+0.4*avgRun));
@@ -1652,9 +1755,10 @@ function drawHUD(){
       text('KOŞ',bx+bw/2,by+bh/2,fs*0.36,'#fff','center',800);
     }
   });
-  const left=Math.max(0,ROUND_SEC-S.playTime), mm=Math.floor(left/60), ss=String(Math.floor(left%60)).padStart(2,'0');
-  panel(W/2-fs*3.4,16,fs*6.8,fs*1.6);
-  text(`Seviye ${S.level}   ${mm}:${ss}`, W/2, 16+fs*0.8, fs*0.8, left<15?'#ffb3a8':'#fff');
+  const left=isDance()?Math.max(0,songEnd()-songTime()):Math.max(0,ROUND_SEC-S.playTime), mm=Math.floor(left/60), ss=String(Math.floor(left%60)).padStart(2,'0');
+  const topTxt=isDance()?`${songName()}   ${mm}:${ss}`:`Seviye ${S.level}   ${mm}:${ss}`; const tw=Math.max(fs*6.8, ctx.measureText?topTxt.length*fs*0.45:0);
+  panel(W/2-tw/2,16,tw,fs*1.6);
+  text(topTxt, W/2, 16+fs*0.8, fs*0.8, left<15?'#ffb3a8':'#fff');
   if(isDance() && S.mode!=='count' && S.mode!=='paused'){ drawDanceHUD(fs); for(const p of S.popups){} return; }
   // şerit göstergeleri
   players.forEach((p,i)=>{
@@ -1837,7 +1941,7 @@ function startCalib(){ show(null); resetGame(); players.forEach(p=>{ p.body.base
 function startTurn(){ S.mode='turn'; S.turn={phase:'wait', start:now(), backSince:0, frontSince:0, lastCap:0}; say('Şimdi arkanı dön',true); }
 function startCountdown(){ if(isDance()) danceReset(); show(null); S.mode='count'; S.countStart=now(); S.lastCount=-1; players.forEach(p=>p.body.jumpUntil=0); }
 function endGame(){
-  S.mode='over';
+  S.mode='over'; songStop();
   saveP(); kayit('oyun bitti', players.map(p=>p.score).join(' - '));
   if(S.score>best){ best=S.score; try{ localStorage.setItem('ormanKosusuBest',best); }catch(e){} }
   saveP();
@@ -1869,9 +1973,9 @@ $('btnCam').onclick = async ()=>{
 };
 $('btnKb').onclick = async ()=>{ audioInit(); goFullscreen(); keepAwake(); await waitAssets(); S.keyboard=true; show(null); resetGame(); body.base={}; body.lane=0; startCountdown(); };
 $('btnAgain').onclick = ()=>{ audioInit(); if(S.keyboard){ resetGame(); startCountdown(); } else startCalib(); };
-$('btnMenu').onclick = ()=>{ clearObjs(); S.mode='menu'; show('menu'); };
+$('btnMenu').onclick = ()=>{ songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); S.mode='menu'; show('menu'); };
 $('btnMusic').onclick = ()=>{ audioInit(); musicToggle(); $('btnMusic').blur(); };
-window.__dbg={S,spawnObstacle,buildMesh,body}; window.__D=D;
+window.__dbg={S,spawnObstacle,buildMesh,body}; window.__D=D; window.__songTime=songTime;
 document.querySelectorAll('.hero[data-hero]').forEach(b=>b.onclick=()=>{ setHero(b.dataset.hero); audioInit(); say(b.dataset.hero==='girl'?'Kız oyuncu seçildi':'Erkek oyuncu seçildi',true); });
 setHero(heroKind);
 function setNP(n){ NP=n; try{ localStorage.setItem('ormanKosusuNP',String(n)); }catch(e){} document.querySelectorAll('.np').forEach(b=>b.classList.toggle('sel', +b.dataset.np===n)); }
@@ -1880,8 +1984,17 @@ setNP(NP);
 function setAV(m){ avatarMode=m; try{ localStorage.setItem('ormanKosusuGorunum',m); }catch(e){} document.querySelectorAll('.av').forEach(b=>b.classList.toggle('sel', b.dataset.av===m)); }
 document.querySelectorAll('.av').forEach(b=>b.onclick=()=>{ setAV(b.dataset.av); audioInit(); say(b.dataset.av==='3d'?'3D karakter':'Gerçek görüntü',true); });
 setAV(avatarMode);
-document.querySelectorAll('.scn').forEach(b=>b.onclick=async ()=>{ audioInit(); const id=b.dataset.scn; const def=THEMES.find(t=>t.id===id); if(def.heavy && !builtThemes[id]){ show('loading'); $('loadMsg').textContent='Gerçekçi orman yükleniyor... (güçlü cihaz önerilir)'; } await setTheme(id); show('menu'); say(def.name,true); });
-await setTheme(themeId);
+document.querySelectorAll('.scn').forEach(b=>b.onclick=async ()=>{ audioInit(); const id=b.dataset.scn; const def=THEMES.find(t=>t.id===id); if(def.heavy && !builtThemes[id]){ show('loading'); $('loadMsg').textContent='Gerçekçi orman yükleniyor... (güçlü cihaz önerilir)'; } await setTheme(id); updSongRow(); show('menu'); say(def.name,true); });
+function setSong(id){ songChoice=id; try{ localStorage.setItem('ormanKosusuSarki',id); }catch(e){} document.querySelectorAll('.sng').forEach(b=>b.classList.toggle('sel', b.dataset.sng===id)); }
+document.querySelectorAll('.sng').forEach(b=>b.onclick=()=>{ audioInit(); if(b.dataset.sng==='own'){ $('songFile').click(); return; } setSong(b.dataset.sng); });
+$('songFile').onchange=async (e)=>{ const f=e.target.files[0]; if(!f) return; show('loading'); $('loadMsg').textContent='Şarkının ritmi bulunuyor...';
+  try{ ownSong=await analyzeSong(f); setSong('own'); $('btnOwn').textContent='Kendi şarkım: '+ownSong.name.slice(0,22)+' ('+ownSong.bpm+' BPM)'; }
+  catch(err){ console.warn(err); $('menuErr').textContent='Bu müzik dosyası açılamadı. MP3 ya da M4A bir dosya deneyin.'; }
+  show('menu'); e.target.value=''; };
+if(songChoice==='own') songChoice='neon';
+setSong(songChoice);
+function updSongRow(){ $('songRow').classList.toggle('hidden', !isDance()); $('avRow').classList.toggle('hidden', isDance()); $('heroRow').classList.toggle('hidden', isDance()); }
+await setTheme(themeId); updSongRow();
 kayit('açılış');
 updMusicBtn();
 if(IS_TOUCH){ $('btnKb').textContent='Dokunarak Dene'; $('menuTip').textContent='Telefonu yan çevirip bir yere dayayın, 2-3 adım geri çekilin. Dokunarak modda: kaydırarak şerit değiştir, yukarı zıpla, aşağı eğil.'; }
