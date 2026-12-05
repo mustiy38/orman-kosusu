@@ -954,7 +954,16 @@ function drawDanceHUD(fs){
 // ================== POZ DUVARI ==================
 // Pembe duvar üzerinde bir figür boşluğu yaklaşır; oyuncu aynı pozu verirse duvardan geçer.
 function isWall(){ return themeId==='wall'; }
-const WALL_COUNT=15;
+const WALL_PER=4, WALL_LEVELS=5, WALL_COUNT=WALL_PER*WALL_LEVELS;
+// seviye: hangi pozlar, duvarın geliş süresi (sn), geçme eşiği
+const WALL_LV=[
+  {from:0,to:2, tr:6.0, pass:0.55},
+  {from:0,to:4, tr:5.2, pass:0.58},
+  {from:2,to:7, tr:4.5, pass:0.62},
+  {from:5,to:10, tr:3.9, pass:0.66},
+  {from:7,to:12, tr:3.3, pass:0.70},
+];
+function wallLevel(){ return Math.min(WALL_LEVELS, Math.floor(WALLS.n/WALL_PER)+1); }
 // açılar (derece, ekran yönü: 0 sağ, 90 aşağı, -90 yukarı, 180 sol)
 // sıra: sol üst kol, sol ön kol, sağ üst kol, sağ ön kol, sol uyluk, sol baldır, sağ uyluk, sağ baldır
 const WALL_POSES=[
@@ -968,6 +977,9 @@ const WALL_POSES=[
   {name:'Süper Kahraman',a:[-120,-120,40,150, 105,100,75,80]},
   {name:'Yan Hamle',     a:[-125,-125,-55,-55, 125,125,40,95]},
   {name:'Uçak',          a:[175,175,5,5, 92,90,25,35]},
+  {name:'Ok Atıcı',      a:[180,180,170,10, 100,95,80,85]},
+  {name:'Flamingo',      a:[-120,-120,-60,-60, 160,95,88,90]},
+  {name:'Dalga',         a:[-160,-120,20,60, 105,100,75,80]},
 ];
 const WSEG=[[11,13],[13,15],[12,14],[14,16],[23,25],[25,27],[24,26],[26,28]];
 const WLEN=[0.55,0.5,0.55,0.5,0.75,0.7,0.75,0.7];
@@ -1049,12 +1061,14 @@ function wallMakeMesh(pose, np){
   grp.userData={mat,tex}; scene.add(grp); return grp;
 }
 function wallReset(){ for(const w of WALLS.list){ scene.remove(w.mesh); w.mesh.userData.tex.dispose(); } WALLS.list=[]; WALLS.n=0; WALLS.next=1.2; WALLS.streak=[0,0]; WALLS.rating=[null,null]; WALLS.banner=null; WALLS.lastCount=-1; WALLS.lastPose=-1; }
-function wallTravel(){ return Math.max(3.6, 5.6 - WALLS.n*0.14); }
+function wallTravel(){ const L=WALL_LV[wallLevel()-1]; return L.tr - (WALLS.n%WALL_PER)*0.1; }
 function wallSpawn(){
-  const k=Math.min(WALL_POSES.length, 3+Math.floor(WALLS.n/2)); let i; do{ i=Math.floor(Math.random()*k); }while(i===WALLS.lastPose && k>1); WALLS.lastPose=i;
+  const lv=wallLevel(), L=WALL_LV[lv-1];
+  if(WALLS.n%WALL_PER===0){ S.level=lv; S.banner={txt:'Seviye '+lv+'!', t:S.t}; WALLS.banner={txt:'SEVİYE '+lv, col:['#7dff8a','#19e6c8','#ffd34d','#ff8a1c','#ff3fd2'][lv-1], t:S.t}; if(lv>1) sfx.good(); }
+  const lo=L.from, hi=Math.min(WALL_POSES.length-1,L.to); let i; do{ i=lo+Math.floor(Math.random()*(hi-lo+1)); }while(i===WALLS.lastPose && hi>lo); WALLS.lastPose=i;
   const pose=WALL_POSES[i]; const tr=wallTravel();
-  const w={pose, tArr:S.t+tr, tr, mesh:wallMakeMesh(pose, players.length), best:[0,0], done:false, ok:[false,false]};
-  w.mesh.position.z=-62; WALLS.list.push(w); WALLS.n++; say(pose.name+' pozu!',true);
+  const w={pose, pass:L.pass, tArr:S.t+tr+(WALLS.n%WALL_PER===0&&lv>1?1.2:0), tr:tr+(WALLS.n%WALL_PER===0&&lv>1?1.2:0), mesh:wallMakeMesh(pose, players.length), best:[0,0], done:false, ok:[false,false]};
+  w.mesh.position.z=-62; WALLS.list.push(w); WALLS.n++; say((WALLS.n%WALL_PER===1?'Seviye '+lv+'. ':'')+pose.name+' pozu!',true);
 }
 function wallUpdate(dt){
   const t=S.t;
@@ -1067,7 +1081,7 @@ function wallUpdate(dt){
     if(left<0.45) for(let i=0;i<players.length;i++) cur.best[i]=Math.max(cur.best[i], WALLS.liveScore[i]);
     if(left<=0){ cur.done=true; cur.tEnd=t; WALLS.lastCount=-1; let anyFail=false;
       for(let i=0;i<players.length;i++){ const sc=cur.best[i]; usePlayer(i);
-        if(sc>=0.62){ cur.ok[i]=true; WALLS.streak[i]++; const pts=10+Math.round(sc*10)+Math.min(10,WALLS.streak[i]*2); addScoreQuiet(pts,'wall',true); WALLS.rating[i]={txt:sc>0.85?'MÜKEMMEL':'GEÇTİN', col:sc>0.85?'#7dff8a':'#ffd34d', pct:Math.round(sc*100), t};
+        if(sc>=cur.pass){ cur.ok[i]=true; WALLS.streak[i]++; const pts=10+Math.round(sc*10)+Math.min(10,WALLS.streak[i]*2)+(wallLevel()-1)*3; addScoreQuiet(pts,'wall',true); WALLS.rating[i]={txt:sc>0.85?'MÜKEMMEL':'GEÇTİN', col:sc>0.85?'#7dff8a':'#ffd34d', pct:Math.round(sc*100), t};
           if(WALLS.streak[i]%3===0){ const BN=[['İNANILMAZ!','#ff3fd2'],['SÜPERSİN!','#19e6c8'],['MUHTEŞEM!','#ff8a1c']]; const b=BN[Math.floor(Math.random()*BN.length)]; WALLS.banner={txt:b[0],col:b[1],t}; } }
         else { anyFail=true; WALLS.streak[i]=0; addScoreQuiet(-5,'wall',false); WALLS.rating[i]={txt:'ÇARPTIN', col:'#ff6a5a', pct:Math.round(sc*100), t}; }
       } usePlayer(0);
@@ -1089,9 +1103,9 @@ function wallPanel(i, px, py, pw, ph){
   if(cur){ ctx.strokeStyle='rgba(255,63,122,.55)'; ctx.fillStyle='rgba(255,63,122,.55)'; wallDrawFig(ctx,cur.pose.a,cx,hy,u,1.25,'fill'); }
   const L=WALLS.live[i];
   if(L){ const a=L.map((s,k)=>s.v<0.3 ? (cur?cur.pose.a[k]:90) : s.ang); const sc=WALLS.liveScore[i];
-    const col=sc>=0.62?'#7dff8a':'#ffffff'; ctx.strokeStyle=col; ctx.fillStyle=col; wallDrawFig(ctx,a,cx,hy,u,0.7,'fill'); }
+    const col=sc>=(cur?cur.pass:0.62)?'#7dff8a':'#ffffff'; ctx.strokeStyle=col; ctx.fillStyle=col; wallDrawFig(ctx,a,cx,hy,u,0.7,'fill'); }
   if(cur){ const sc=WALLS.liveScore[i]; const bw=pw-24; ctx.fillStyle='rgba(255,255,255,.2)'; ctx.fillRect(px+12,py+ph-26,bw,12);
-    ctx.fillStyle=sc>=0.62?'#5fd068':'#ffd34d'; ctx.fillRect(px+12,py+ph-26,bw*sc,12); text('%'+Math.round(sc*100), cx, py+ph-42, Math.max(14,ph*0.06), '#fff'); }
+    ctx.fillStyle=sc>=cur.pass?'#5fd068':'#ffd34d'; ctx.fillRect(px+12+bw*cur.pass-1,py+ph-30,2,20); ctx.fillRect(px+12,py+ph-26,bw*sc,12); text('%'+Math.round(sc*100), cx, py+ph-42, Math.max(14,ph*0.06), '#fff'); }
   if(players.length===2) text((i+1)+'. Oyuncu', cx, py+18, Math.max(13,ph*0.05), i?'#38d9ff':'#ff3fd2');
 }
 function drawWallHUD(fs){
@@ -2053,7 +2067,7 @@ function drawHUD(){
     }
   });
   const left=isWall()?0:isDance()?Math.max(0,songEnd()-songTime()):Math.max(0,ROUND_SEC-S.playTime), mm=Math.floor(left/60), ss=String(Math.floor(left%60)).padStart(2,'0');
-  const topTxt=isWall()?`Poz Duvarı   ${Math.min(WALLS.n,WALL_COUNT)}/${WALL_COUNT}`:isDance()?`${songName()}   ${mm}:${ss}`:`Seviye ${S.level}   ${mm}:${ss}`; const tw=Math.max(fs*6.8, ctx.measureText?topTxt.length*fs*0.45:0);
+  const topTxt=isWall()?`Seviye ${wallLevel()}/${WALL_LEVELS}   Duvar ${Math.max(1,(WALLS.n-1)%WALL_PER+1)}/${WALL_PER}`:isDance()?`${songName()}   ${mm}:${ss}`:`Seviye ${S.level}   ${mm}:${ss}`; const tw=Math.max(fs*6.8, ctx.measureText?topTxt.length*fs*0.45:0);
   panel(W/2-tw/2,16,tw,fs*1.6);
   text(topTxt, W/2, 16+fs*0.8, fs*0.8, left<15?'#ffb3a8':'#fff');
   if(isWall() && S.mode!=='count' && S.mode!=='paused'){ drawWallHUD(fs); return; }
