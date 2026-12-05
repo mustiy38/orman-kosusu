@@ -382,9 +382,25 @@ function onPoseResult(m){
   handlePoses(m.lms||[], (m.rgbas||[]).map(a=>({rgba:a,w:m.mw,h:m.mh})));
 }
 
+// Kameranın en geniş görüş açısı: sensörün tam en-boy oranı (kırpmasız) ve en düşük yakınlaştırma
+async function widestView(stream){
+  const tr=stream.getVideoTracks()[0]; if(!tr || !tr.getCapabilities) return;
+  let cap={}; try{ cap=tr.getCapabilities(); }catch(e){ return; }
+  const adv={};
+  if(cap.zoom && cap.zoom.min!==undefined) adv.zoom=cap.zoom.min;
+  try{ if(Object.keys(adv).length) await tr.applyConstraints({advanced:[adv]}); }catch(e){}
+  if(cap.width && cap.width.max && cap.height && cap.height.max){
+    const ar=cap.width.max/cap.height.max, w=Math.min(cap.width.max,1280), h=Math.round(w/ar);
+    const c={width:{ideal:w},height:{ideal:h},aspectRatio:{ideal:ar},frameRate:{ideal:30}};
+    if(cap.resizeMode && cap.resizeMode.includes && cap.resizeMode.includes('none')) c.resizeMode='none';
+    try{ await tr.applyConstraints(c); }catch(e){ try{ delete c.resizeMode; await tr.applyConstraints(c); }catch(e2){} }
+    if(adv.zoom!==undefined){ try{ await tr.applyConstraints({advanced:[adv]}); }catch(e){} }
+  }
+}
 async function initCam(){
   $('loadMsg').textContent = 'Kamera açılıyor. Tarayıcı izin isterse "İzin ver" seçeneğine tıklayın.';
-  const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:IS_MOBILE?480:360},facingMode:'user',frameRate:{ideal:30}},audio:false});
+  const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:960},facingMode:'user',frameRate:{ideal:30}},audio:false});
+  await widestView(stream);
   video.srcObject = stream; await video.play();
   $('loadMsg').textContent = 'Hareket algılama yükleniyor (ilk açılışta birkaç saniye sürebilir)...';
   try{ await startWorker(); landmarker='worker'; return; }
@@ -404,7 +420,7 @@ function detect(){
     if(workerBusy) return;
     lastVT = video.currentTime; workerBusy=true;
     const wantMask = !!body.base && useReal() && (S.mode==='turn' ? true : ((isDance() || !useBackView()) && (maskTick++ % (Q.level>=2?3:2))===0));
-    createImageBitmap(video).then(bmp=>{ poseWorker.postMessage({type:'frame', bmp, ts:performance.now(), wantMask}, [bmp]); }).catch(()=>{ workerBusy=false; });
+    (video.videoWidth>720 ? createImageBitmap(video,{resizeWidth:640,resizeHeight:Math.round(640*video.videoHeight/video.videoWidth),resizeQuality:'low'}) : createImageBitmap(video)).then(bmp=>{ poseWorker.postMessage({type:'frame', bmp, ts:performance.now(), wantMask}, [bmp]); }).catch(()=>{ workerBusy=false; });
     return;
   }
   lastVT = video.currentTime;
