@@ -92,7 +92,9 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero scn" data-scn="real"><i style="background:linear-gradient(#9fb39a,#2f5a2a)"></i>Gerçekçi Orman</button>
     <button class="hero scn" data-scn="snow"><i style="background:linear-gradient(#cfe5f3,#ffffff)"></i>Karlı Dağ</button>
     <button class="hero scn" data-scn="beach"><i style="background:linear-gradient(#8fd3f7,#e8cf98)"></i>Tropik Ada</button>
-    <button class="hero scn" data-scn="dance"><i style="background:linear-gradient(90deg,#ff2f78,#3d6bff)"></i>Dans</button>
+    <button class="hero scn" data-scn="dance"><i style="background:linear-gradient(90deg,#ff2f78,#3d6bff)"></i>Dans Kolay</button>
+    <button class="hero scn" data-scn="dance2"><i style="background:linear-gradient(90deg,#ff2f78,#3d6bff)"></i>Dans Orta</button>
+    <button class="hero scn" data-scn="dance3"><i style="background:linear-gradient(90deg,#ff2f78,#3d6bff)"></i>Dans Zor</button>
     <button class="hero scn" data-scn="neon" style="display:none"><i style="background:linear-gradient(135deg,#ff2f78 0 45%,#111 45% 55%,#3d6bff 55%)"></i>Neon Dans</button>
     <button class="hero scn" data-scn="wall"><i style="background:radial-gradient(circle,#fff 0 8%,#ff3f7a 9% 40%,#3d6bff 41%)"></i>Poz Duvarı</button>
   </div>
@@ -653,9 +655,13 @@ async function buildBeach(){
 }
 
 // ---------- 5) DANS (neon koridor, 4 basamak) ----------
-function isDance(){ return themeId==='dance' || themeId==='neon'; }
+function isDance(){ return themeId==='dance' || themeId==='dance2' || themeId==='dance3' || themeId==='neon'; }
+function danceLevel(){ return themeId==='dance3'?3 : themeId==='dance2'?2 : 1; }
+// seviye: şerit aralığı (sn), şeridin hızı, erken / geç basma payı
+const DANCE_LV=[null,{gap:1.6,travel:12,win:0.5,late:0.65},{gap:1.05,travel:14,win:0.42,late:0.5},{gap:0.65,travel:16.5,win:0.34,late:0.4}];
+function danceApplyLevel(){ const L=DANCE_LV[danceLevel()]; DGAP=L.gap; DTRAVEL=L.travel; DWIN=L.win; DLATE=L.late; DLEAD=40/DTRAVEL; }
 function isNeon(){ return themeId==='neon'; }
-const DTRAVEL=12, DWIN=0.5, DLATE=0.65, BAND=4.2, DGAP=1.6;
+let DTRAVEL=12, DWIN=0.5, DLATE=0.65, DGAP=1.6; const BAND=4.2;
 // çocuklar için sade akış: kareler en az DGAP saniye arayla, aynı anda tek kare, kaçış kutusu seyrek
 function easyChart(ch){
   ch=ch.slice().sort((a,b)=>a.t-b.t); const out=[]; let last=-9, lastDodge=-99; const two=players.length===2;
@@ -873,7 +879,7 @@ function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.src){ t
 function songName(){ return isUserSong() ? (songChoice==='jbl'?'JBL':(userSong()?userSong().name:'Kendi şarkın')) : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
 
 const D={posX:0, lastPad:-1, lastStepT:-9, hand:[{up:false},{up:false}], comboP:[0,0], ratingP:[null,null], tiles:[], fx:[], chart:[], ci:0, step:[-99,-99,-99,-99], side:[-1,-1], foot:[{pad:-1,lift:false},{pad:-1,lift:false}], combo:0, best:0, rating:null, pose:null, nextPose:12};
-function danceReset(){ for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.chart=[]; D.ci=0; D.step=[-99,-99,-99,-99]; D.side=[-1,-1]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=12; D.posX=0; D.lastPad=-1; D.lastStepT=-9; D.foot=[]; D.hand=[{up:false},{up:false}]; D.comboP=[0,0]; D.ratingP=[null,null]; D.banner=null; songStop(); if(dance) dance.layoutPads(); }
+function danceReset(){ danceApplyLevel(); for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.chart=[]; D.ci=0; D.step=[-99,-99,-99,-99]; D.side=[-1,-1]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=12; D.posX=0; D.lastPad=-1; D.lastStepT=-9; D.foot=[]; D.hand=[{up:false},{up:false}]; D.comboP=[0,0]; D.ratingP=[null,null]; D.banner=null; songStop(); if(dance) dance.layoutPads(); }
 function danceX(){ const sd=D.side?D.side[PI]:-1, L=DPAD(), off=players.length===2?2*PI:0; if(sd>=0) return L[off+sd].x; return players.length===2?(PI?1.2:-1.2):0; }
 function danceStep(p,t){ D.step[p]=t; if(p<2 && players.length<2) D.side[0]=p; if(players.length===2) D.side[p<2?0:1]=p%2; D.lastPad=p; D.lastStepT=S.t; D.lastStepP=D.lastStepP||[-9,-9]; D.lastStepP[danceOwner(p)]=S.t; if(S.keyboard && p>=2){ kb.pose=p===2?'left':'right'; clearTimeout(D.kbT); D.kbT=setTimeout(()=>{ kb.pose=null; },350); } }
 function dancePadOf(x){ const B=body.base; if(!B) return -1; const r=(x-B.hipX)/Math.max(0.03,B.shW); return r<-0.95?0 : r<0?1 : r<0.95?2 : 3; }
@@ -898,7 +904,7 @@ function danceSense(t){
     if(anyUp){ D.step[2]=t; D.step[3]=t; }
   }
 }
-const DLEAD=40/DTRAVEL;
+let DLEAD=40/DTRAVEL;
 function danceBurst(pad, good){
   const m=new THREE.Mesh(dance.ringGeo, new THREE.MeshBasicMaterial({color:good?(pad%2===0?0x19e6c8:0xff3fd2):0xff4a3a, transparent:true, opacity:1, side:THREE.DoubleSide, depthWrite:false}));
   const d=DPAD()[pad]; if(!d.hand) m.rotation.x=-Math.PI/2; m.position.set(d.x,d.hand?d.y:0.15,0.25); scene.add(m); D.fx.push({m, t:S.t});
@@ -1155,12 +1161,15 @@ function drawWallHUD(fs){
 }
 window.__W=WALLS;
 
+let _danceP=null; function sharedDance(){ return _danceP || (_danceP=buildDance('dance')); }
 const THEMES=[
   {id:'cartoon', name:'Orman Patikası', build:buildCartoon, col:'#4f9e3e'},
   {id:'real', name:'Gerçekçi Orman', build:()=>buildReal(), col:'#2f5a2a', heavy:true},
   {id:'snow', name:'Karlı Dağ', build:buildSnow, col:'#9fd8f2'},
   {id:'beach', name:'Tropik Ada', build:buildBeach, col:'#2fb3d6'},
-  {id:'dance', name:'Dans', build:()=>buildDance('dance'), col:'#ff2f78'},
+  {id:'dance', name:'Dans Kolay', build:sharedDance, col:'#ff2f78'},
+  {id:'dance2', name:'Dans Orta', build:sharedDance, col:'#ff2f78'},
+  {id:'dance3', name:'Dans Zor', build:sharedDance, col:'#ff2f78'},
   {id:'wall', name:'Poz Duvarı', build:buildWall, col:'#ff3f7a'},
 ];
 const builtThemes={}; let TH=null;
@@ -1174,7 +1183,7 @@ async function setTheme(id){
     if(def.heavy){ loadPct=0; assetsReady=(async()=>{ builtThemes[def.id]=await def.build(); loadPct=100; })(); await assetsReady; }
     else builtThemes[def.id]=await def.build();
   }
-  for(const k in builtThemes) builtThemes[k].G.visible = (k===def.id);
+  for(const k in builtThemes) builtThemes[k].G.visible = false; builtThemes[def.id].G.visible = true;
   clearObjs();
   TH=builtThemes[def.id]; scatters=TH.scatters; path=TH.path;
   bloom=TH.bloomPass||null;
