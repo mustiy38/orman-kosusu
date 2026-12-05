@@ -101,6 +101,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero sng" data-sng="zip">Zıp Zıp</button>
     <button class="hero sng" data-sng="hizli">Hızlı Adımlar</button>
     <button class="hero sng" data-sng="tren">Ritim Treni</button>
+    <button class="hero sng" data-sng="jbl" id="btnJbl">JBL</button>
     <button class="hero sng" data-sng="own" id="btnOwn">Kendi şarkım…</button>
     <input type="file" id="songFile" accept="audio/*" style="display:none">
   </div>
@@ -735,8 +736,11 @@ const SONGS=[
   {id:'hizli', name:'Hızlı Adımlar', bpm:138, bars:60, key:62, prog:[0,-2,-4,-5], scale:[0,3,5,7,10,12], lead:'sawtooth', bass:'sawtooth', mel:[4,-1,3,4,-1,2,3,-1,1,2,-1,0,1,3,-1,5], drums:'four'},
   {id:'tren', name:'Ritim Treni', bpm:96, bars:36, key:55, prog:[0,7,5,7], scale:[0,2,4,5,7,9,12], lead:'triangle', bass:'triangle', mel:[0,-1,2,-1,4,-1,2,-1,5,-1,4,-1,2,-1,0,-1], drums:'train'},
 ];
-let songChoice='neon'; try{ const v=localStorage.getItem('ormanKosusuSarki'); if(v && (v==='own' || SONGS.some(s=>s.id===v))) songChoice=v; }catch(e){}
-let ownSong=null; // {name, buffer, beats:[{t,s}], bpm}
+let songChoice='neon'; try{ const v=localStorage.getItem('ormanKosusuSarki'); if(v && (v==='own' || v==='jbl' || SONGS.some(s=>s.id===v))) songChoice=v; }catch(e){}
+const USR={own:null, jbl:null}; // cihazda kayıtlı şarkılar {name, buffer, beats, bpm}
+const USR_KEY={own:'sarki', jbl:'jbl'}, USR_LABEL={own:'Kendi şarkım', jbl:'JBL'};
+function isUserSong(id=songChoice){ return id==='own'||id==='jbl'; }
+function userSong(){ return isUserSong()? USR[songChoice] : null; }
 const SNG={playing:false, start:0, timer:null, src:null, song:null, next:0, step:0, dur:0, tileSteps:new Set(), leadUntil:0, filt:null, gain:null};
 function songTime(){ return AC ? AC.currentTime - SNG.start : 0; }
 function songEnd(){ return SNG.dur; }
@@ -815,7 +819,8 @@ function ownChart(os){
 function songStart(){
   audioInit(); musicStop();
   SNG.start=AC.currentTime+0.4; SNG.playing=true;
-  if(songChoice==='own' && ownSong){
+  const ownSong=userSong();
+  if(ownSong){
     const s=AC.createBufferSource(); s.buffer=ownSong.buffer; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=500; const g=AC.createGain(); g.gain.value=0.4;
     s.connect(f).connect(g).connect(mOut()); s.start(SNG.start); SNG.src=s; SNG.filt=f; SNG.gain=g;
     SNG.dur=Math.min(ownSong.buffer.duration,300); D.chart=ownChart(ownSong); SNG.song=null;
@@ -850,7 +855,7 @@ function songOnMiss(){
   else if(SNG.filt){ SNG.filt.frequency.cancelScheduledValues(now); SNG.filt.frequency.setTargetAtTime(500, now, 0.05); SNG.gain.gain.cancelScheduledValues(now); SNG.gain.gain.setTargetAtTime(0.4, now, 0.05); }
 }
 function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.src){ try{ SNG.src.stop(); }catch(e){} SNG.src=null; } }
-function songName(){ return songChoice==='own' ? (ownSong?ownSong.name:'Kendi şarkın') : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
+function songName(){ return isUserSong() ? (songChoice==='jbl'?'JBL':(userSong()?userSong().name:'Kendi şarkın')) : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
 
 const D={posX:0, lastPad:-1, lastStepT:-9, hand:[{up:false},{up:false}], comboP:[0,0], ratingP:[null,null], tiles:[], fx:[], chart:[], ci:0, step:[-99,-99,-99,-99], foot:[{pad:-1,lift:false},{pad:-1,lift:false}], combo:0, best:0, rating:null, pose:null, nextPose:12};
 function danceReset(){ for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.chart=[]; D.ci=0; D.step=[-99,-99,-99,-99]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=12; D.posX=0; D.lastPad=-1; D.lastStepT=-9; D.foot=[]; D.hand=[{up:false},{up:false}]; D.comboP=[0,0]; D.ratingP=[null,null]; D.banner=null; songStop(); if(dance) dance.layoutPads(); }
@@ -884,7 +889,7 @@ function danceUpdate(dt){
     if(c.dodge){ const side=c.dodge==='L'?-1:1; const g=new THREE.Group(); g.add(new THREE.LineSegments(dance.dodgeGeo, dance.dodgeMats[side<0?0:1])); g.add(new THREE.Mesh(dance.dodgeBox, dance.dodgeFill)); g.position.set(side*1.35,1.5,-40); scene.add(g); D.tiles.push({dodge:c.dodge, tHit:c.t, mesh:g, born:c.t-DLEAD}); continue; }
     const d=DPAD()[c.pad]; const m=d.hand? new THREE.Mesh(dance.handGeo, d.fist?dance.fistMats[c.pad%2]:dance.handMats[c.pad%2]) : new THREE.Mesh(dance.tileGeo, dance.footMats[c.pad%2]); m.position.set(d.x,d.hand?d.y:0.06,-40); scene.add(m); D.tiles.push({pad:c.pad, tHit:c.t, mesh:m, born:c.t-DLEAD}); }
   // vuruşa göre neon nabzı
-  const beatLen=SNG.song?60/SNG.song.bpm:(ownSong?60/ownSong.bpm:0.5); const ph=(t%beatLen)/beatLen; dance.G.children.forEach(()=>{});
+  const beatLen=SNG.song?60/SNG.song.bpm:(userSong()?60/userSong().bpm:0.5); const ph=(t%beatLen)/beatLen; dance.G.children.forEach(()=>{});
   for(const tile of D.tiles){
     tile.mesh.position.z = -(tile.tHit-t)*DTRAVEL + 0.2;
     if(tile.done) continue;
@@ -2309,15 +2314,25 @@ document.querySelectorAll('.av').forEach(b=>b.onclick=()=>{ setAV(b.dataset.av);
 setAV(avatarMode);
 document.querySelectorAll('.scn').forEach(b=>b.onclick=async ()=>{ audioInit(); const id=b.dataset.scn; const def=THEMES.find(t=>t.id===id); if(def.heavy && !builtThemes[id]){ show('loading'); $('loadMsg').textContent='Gerçekçi orman yükleniyor... (güçlü cihaz önerilir)'; } await setTheme(id); updSongRow(); show('menu'); say(def.name,true); });
 function setSong(id){ songChoice=id; try{ localStorage.setItem('ormanKosusuSarki',id); }catch(e){} document.querySelectorAll('.sng').forEach(b=>b.classList.toggle('sel', b.dataset.sng===id)); }
-document.querySelectorAll('.sng').forEach(b=>b.onclick=()=>{ audioInit(); if(b.dataset.sng==='own'){ $('songFile').click(); return; } setSong(b.dataset.sng); });
+let pickFor='own';
+function usrBtn(id){ const sg=USR[id]; if(id==='jbl') $('btnJbl').textContent = sg ? 'JBL ('+sg.bpm+' BPM)' : 'JBL (dosyayı seç…)'; else $('btnOwn').textContent = sg ? 'Kendi şarkım: '+sg.name.slice(0,22)+' ('+sg.bpm+' BPM)' : 'Kendi şarkım…'; }
+document.querySelectorAll('.sng').forEach(b=>b.onclick=()=>{ audioInit(); const id=b.dataset.sng;
+  if(id==='own' || (id==='jbl' && !USR.jbl)){ pickFor=id; $('songFile').click(); return; } setSong(id); });
+$('btnJbl').oncontextmenu=(e)=>{ e.preventDefault(); pickFor='jbl'; $('songFile').click(); };
 $('songFile').onchange=async (e)=>{ const f=e.target.files[0]; if(!f) return; show('loading'); $('loadMsg').textContent='Şarkının ritmi bulunuyor...';
-  try{ const ab=await f.arrayBuffer(); ownSong=await analyzeSong(null, ab, f.name); idbPut('sarki',{name:f.name, data:ab}); setSong('own'); $('btnOwn').textContent='Kendi şarkım: '+ownSong.name.slice(0,22)+' ('+ownSong.bpm+' BPM)'; }
+  try{ const ab=await f.arrayBuffer(); const id=pickFor; USR[id]=await analyzeSong(null, ab.slice(0), f.name); idbPut(USR_KEY[id],{name:f.name, data:ab}); setSong(id); usrBtn(id); }
   catch(err){ console.warn(err); $('menuErr').textContent='Bu müzik dosyası açılamadı. MP3 ya da M4A bir dosya deneyin.'; }
   show('menu'); e.target.value=''; };
-const wantOwn = songChoice==='own'; if(wantOwn) songChoice='neon';
-setSong(songChoice);
-// cihazda kayıtlı kendi şarkını hatırla
-idbGet('sarki').then(async v=>{ if(!v) return; try{ ownSong=await analyzeSong(null, v.data, v.name); $('btnOwn').textContent='Kendi şarkım: '+ownSong.name.slice(0,22)+' ('+ownSong.bpm+' BPM)'; if(wantOwn) setSong('own'); }catch(e){ console.warn(e); } });
+const wantUsr = isUserSong() ? songChoice : null; if(wantUsr) songChoice='neon';
+setSong(songChoice); usrBtn('jbl');
+// cihazda kayıtlı şarkıları hatırla. JBL ilk kez: daha önce "Kendi şarkım" olarak yüklenen şarkı JBL olur.
+(async()=>{
+  let j=await idbGet('jbl'), o=await idbGet('sarki');
+  if(!j && o){ j=o; await idbPut('jbl',o); o=null; await idbPut('sarki',null); try{ if(localStorage.getItem('ormanKosusuSarki')==='own') localStorage.setItem('ormanKosusuSarki','jbl'); }catch(e){} }
+  for(const [id,v] of [['jbl',j],['own',o]]){ if(!v||!v.data) continue; try{ USR[id]=await analyzeSong(null, v.data, v.name); usrBtn(id); }catch(e){ console.warn(e); } }
+  const want = wantUsr==='own' && !USR.own && USR.jbl ? 'jbl' : wantUsr;
+  if(want && USR[want]) setSong(want);
+})();
 function updSongRow(){ $('songRow').classList.toggle('hidden', !isDance());  }
 await setTheme(themeId); updSongRow();
 kayit('açılış');
