@@ -757,11 +757,11 @@ const SONGS=[
   {id:'tren', name:'Ritim Treni', bpm:96, bars:36, key:55, prog:[0,7,5,7], scale:[0,2,4,5,7,9,12], lead:'triangle', bass:'triangle', mel:[0,-1,2,-1,4,-1,2,-1,5,-1,4,-1,2,-1,0,-1], drums:'train'},
 ];
 let songChoice='neon'; try{ const v=localStorage.getItem('ormanKosusuSarki'); if(v && (v==='own' || v==='jbl' || SONGS.some(s=>s.id===v))) songChoice=v; }catch(e){}
-const JBL_EMBED=null, REMIX_EMBED=null;
-const USR={own:null, jbl:null, remix:null}; // cihazda kayıtlı şarkılar {name, buffer, beats, bpm}
+const JBL_EMBED=null, REMIX_EMBED=null, THANK_EMBED=null;
+const USR={own:null, jbl:null, remix:null, thank:null}; // cihazda kayıtlı şarkılar {name, buffer, beats, bpm}
 const USR_KEY={own:'sarki', jbl:'jbl'}, USR_LABEL={own:'Kendi şarkım', jbl:'JBL'};
 function isUserSong(id=songChoice){ return id==='own'||id==='jbl'; }
-function userSong(){ if(isDance() && danceLevel()===3 && USR.remix) return USR.remix; return isUserSong()? USR[songChoice] : null; }
+function userSong(){ if(isDance() && danceLevel()===3 && USR.remix) return USR.remix; if(isDance() && danceLevel()===2 && USR.thank) return USR.thank; return isUserSong()? USR[songChoice] : null; }
 const SNG={playing:false, start:0, timer:null, src:null, song:null, next:0, step:0, dur:0, tileSteps:new Set(), leadUntil:0, filt:null, gain:null};
 function songTime(){ return AC ? AC.currentTime - SNG.start : 0; }
 function songEnd(){ return SNG.dur; }
@@ -878,7 +878,7 @@ function songOnMiss(){
   else if(SNG.filt) songTone(false, now, true);
 }
 function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.src){ try{ SNG.src.stop(); }catch(e){} SNG.src=null; } }
-function songName(){ if(isDance() && danceLevel()===3 && USR.remix) return 'Montagem Coral Remix'; return isUserSong() ? (songChoice==='jbl'?'JBL':(userSong()?userSong().name:'Kendi şarkın')) : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
+function songName(){ if(isDance() && danceLevel()===3 && USR.remix) return 'Montagem Coral Remix'; if(isDance() && danceLevel()===2 && USR.thank) return 'Thank You'; return isUserSong() ? (songChoice==='jbl'?'JBL':(userSong()?userSong().name:'Kendi şarkın')) : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
 
 const D={posX:0, lastPad:-1, lastStepT:-9, hand:[{up:false},{up:false}], comboP:[0,0], ratingP:[null,null], tiles:[], fx:[], chart:[], ci:0, step:[-99,-99,-99,-99], side:[-1,-1], foot:[{pad:-1,lift:false},{pad:-1,lift:false}], combo:0, best:0, rating:null, pose:null, nextPose:12};
 function danceReset(){ danceApplyLevel(); for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.chart=[]; D.ci=0; D.step=[-99,-99,-99,-99]; D.side=[-1,-1]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=12; D.posX=0; D.lastPad=-1; D.lastStepT=-9; D.foot=[]; D.hand=[{up:false},{up:false}]; D.comboP=[0,0]; D.ratingP=[null,null]; D.banner=null; songStop(); if(dance) dance.layoutPads(); }
@@ -2368,6 +2368,8 @@ setSong(songChoice); usrBtn('jbl');
   if(!j && o){ j=o; await idbPut('jbl',o); o=null; await idbPut('sarki',null); try{ if(localStorage.getItem('ormanKosusuSarki')==='own') localStorage.setItem('ormanKosusuSarki','jbl'); }catch(e){} }
   for(const [id,v] of [['jbl',j],['own',o]]){ if(!v||!v.data) continue; try{ USR[id]=await analyzeSong(null, v.data, v.name); usrBtn(id); }catch(e){ console.warn(e); } }
   // yalnız JBL: cihazda varsa her zaman o çalar; yoksa JBL bir kez seçilene kadar yedek ritim
+  const emb=async(b,name)=>{ const bin=atob(b), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return analyzeSong(null, u.buffer, name); };
+  if(THANK_EMBED){ try{ USR.thank=await emb(THANK_EMBED,'Thank You'); }catch(e){ console.warn(e); } }
   if(REMIX_EMBED){ try{ const bin=atob(REMIX_EMBED), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); USR.remix=await analyzeSong(null, u.buffer, 'REMIX'); }catch(e){ console.warn(e); } }
   if(USR.jbl) setSong('jbl'); else setSong('neon');
   updSongRow();
