@@ -71,6 +71,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 <canvas id="cam" width="320" height="180" class="hidden"></canvas>
 <video id="video" playsinline muted></video>
 <div id="cornerBtns" style="position:fixed;right:16px;bottom:16px;z-index:20;display:flex;gap:8px">
+  <button id="btnFull" class="sec" style="font-size:16px;padding:8px 18px;margin:0">Tam ekran</button>
   <button id="btnHome" class="sec" style="font-size:16px;padding:8px 18px;margin:0">Ana ekran</button>
   <button id="btnMusic" class="sec" style="font-size:16px;padding:8px 18px;margin:0">Müzik: Açık</button>
 </div>
@@ -1827,11 +1828,18 @@ async function goFullscreen(){
   if(IS_TOUCH){ try{ await screen.orientation.lock('landscape'); }catch(e){} }
 }
 // ilk dokunuş / tıklama / tuş ile kendiliğinden tam ekran (tarayıcılar bir kullanıcı hareketi ister)
-const autoFS=()=>{ goFullscreen(); audioInit(); };
+const autoFS=()=>{ audioInit(); };
 addEventListener('pointerdown', autoFS, {capture:true});
 addEventListener('keydown', autoFS, {capture:true});
 // tam ekrandan çıkılırsa sonraki dokunuşta tekrar tam ekrana geç
-document.addEventListener('fullscreenchange', ()=>{ if(!document.fullscreenElement && S.mode!=='menu' && S.mode!=='over' && S.mode!=='play'){ /* sonraki dokunuşta tekrar */ } });
+function isFull(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
+async function toggleFullscreen(){
+  if(isFull()){ try{ await (document.exitFullscreen? document.exitFullscreen() : document.webkitExitFullscreen()); }catch(e){} }
+  else await goFullscreen();
+  updFullBtn();
+}
+function updFullBtn(){ const b=$('btnFull'); if(b) b.textContent = isFull()?'Tam ekrandan çık':'Tam ekran'; }
+document.addEventListener('fullscreenchange', updFullBtn); document.addEventListener('webkitfullscreenchange', updFullBtn);
 // dokunmatik kontrol (kamerasız deneme): kaydır = şerit / zıpla / eğil, dokun = altın veya poz
 let touch0=null;
 hud.addEventListener('touchstart', e=>{ const t=e.changedTouches[0]; touch0={x:t.clientX,y:t.clientY}; mouse={x:t.clientX/W,y:t.clientY/H,v:1}; }, {passive:true});
@@ -2279,13 +2287,14 @@ $('loadLine').textContent='';
 
 $('btnCam').onclick = async ()=>{
   audioInit(); S.keyboard=false; $('menuErr').textContent='';
-  goFullscreen(); keepAwake();
+  keepAwake();
   try{ await waitAssets(); show('loading'); if(!landmarker) await initCam(); startCalib(); }
   catch(e){ console.error(e); show('menu'); $('menuErr').textContent='Kamera ya da hareket algılama açılamadı. Kamera iznini ve internet bağlantısını kontrol edin. ('+(e.message||e)+')'; }
 };
-$('btnKb').onclick = async ()=>{ audioInit(); goFullscreen(); keepAwake(); await waitAssets(); S.keyboard=true; show(null); resetGame(); body.base={}; body.lane=0; startCountdown(); };
+$('btnKb').onclick = async ()=>{ audioInit(); keepAwake(); await waitAssets(); S.keyboard=true; show(null); resetGame(); body.base={}; body.lane=0; startCountdown(); };
 $('btnAgain').onclick = ()=>{ audioInit(); if(S.keyboard){ resetGame(); startCountdown(); } else startCalib(); };
 $('btnMenu').onclick = ()=>{ songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); S.mode='menu'; show('menu'); };
+$('btnFull').onclick = (e)=>{ e.stopPropagation(); audioInit(); toggleFullscreen(); $('btnFull').blur(); };
 $('btnHome').onclick = ()=>{ audioInit(); goHome(); $('btnHome').blur(); };
 function goHome(){ songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); if(typeof danceReset==='function' && isDance()) danceReset(); if(isWall()) wallReset(); S.mode='menu'; S.manualPause=false; show('menu'); try{ speechSynthesis.cancel(); }catch(e){} }
 $('btnMusic').onclick = ()=>{ audioInit(); musicToggle(); $('btnMusic').blur(); };
