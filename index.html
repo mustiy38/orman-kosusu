@@ -884,8 +884,15 @@ function danceSense(t){
   D.side[PI]=sd; if(sd>=0) D.step[off+sd]=t;
   // eller (yalnız tek oyuncu): bilek omuzun üstüne çıkınca
   if(players.length<2){
-    [[c.lw,c.ls,2],[c.rw,c.rs,3]].forEach(([w,sh,pad])=>{ const h=D.hand[pad-2]; const up=w.v>0.4 && w.y < sh.y-(isNeon()?0.02:0.15)*T;
-      if(up && !h.up){ h.up=true; danceStep(pad,t); } else if(!up && w.y > sh.y-0.05*T) h.up=false; });
+    // el omuz hizasına yakın ya da üstündeyse kalkık sayılır; kalkık kaldıkça o an gelen el şeridi tutulur.
+    // Çocuklar sağ-sol karıştırmasın diye hangi el kalkarsa kalksın iki el şeridi de sayılır.
+    let anyUp=false;
+    [[c.lw,c.ls,c.li],[c.rw,c.rs,c.ri]].forEach(([w,sh,ix],k)=>{ const h=D.hand[k];
+      const hy=Math.min(w.v>0.3?w.y:9, ix&&ix.v>0.3?ix.y:9);
+      const up=hy < sh.y+0.08*T, down=hy > sh.y+0.18*T;
+      if(up && !h.up){ h.up=true; D.lastStepP=D.lastStepP||[-9,-9]; } else if(down) h.up=false;
+      if(h.up) anyUp=true; });
+    if(anyUp){ D.step[2]=t; D.step[3]=t; }
   }
 }
 const DLEAD=40/DTRAVEL;
