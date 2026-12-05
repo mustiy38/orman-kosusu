@@ -46,6 +46,8 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 .scn i{display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.2)}
 #selRow{display:flex;flex-wrap:wrap;justify-content:center;column-gap:30px}
 #npRow{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0 6px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
+#avRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:4px 0 6px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
+.av{padding:10px 18px!important;font-size:16px!important}
 #heroRow{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0 8px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
 .hero{display:flex;flex-direction:column;align-items:center;gap:2px;background:#EAF1EF;color:#134A40;box-shadow:0 4px 0 #8fb3aa;padding:8px 18px;margin:0;border:3px solid transparent;font-size:17px;border-radius:18px}
 .hero.sel{border-color:#ffd34d;background:#fff6d6;box-shadow:0 4px 0 #a87400}
@@ -89,7 +91,11 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero np" data-np="1"><svg viewBox="0 0 40 40" width="34" height="34"><circle cx="20" cy="11" r="7" fill="#134A40"/><path d="M8 38c0-9 5-15 12-15s12 6 12 15z" fill="#134A40"/></svg>Tek oyuncu</button>
     <button class="hero np" data-np="2"><svg viewBox="0 0 56 40" width="46" height="34"><circle cx="17" cy="11" r="7" fill="#134A40"/><path d="M5 38c0-9 5-15 12-15s12 6 12 15z" fill="#134A40"/><circle cx="39" cy="11" r="7" fill="#2e74d8"/><path d="M27 38c0-9 5-15 12-15s12 6 12 15z" fill="#2e74d8"/></svg>İki oyuncu</button>
   </div>
-  <div id="heroRow"><span>3D oyuncu:</span>
+  <div id="avRow"><span>Oyuncu görünümü:</span>
+    <button class="hero av" data-av="real">Gerçek görüntü</button>
+    <button class="hero av" data-av="3d">3D karakter</button>
+  </div>
+  <div id="heroRow"><span>3D karakter:</span>
     <button class="hero" data-hero="girl"><svg viewBox="0 0 60 70" width="54" height="63"><circle cx="30" cy="20" r="12" fill="#eab995"/><path d="M17 20a13 13 0 0 1 26 0c0-4-4-12-13-12s-13 8-13 12z" fill="#6b3a1c"/><path d="M41 18c6 2 7 12 3 17" stroke="#6b3a1c" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="25" cy="21" r="1.6" fill="#1b120c"/><circle cx="35" cy="21" r="1.6" fill="#1b120c"/><path d="M18 62l4-26h16l4 26z" fill="#e0559a"/><path d="M16 62h28l-4-10H20z" fill="#6a3fa0"/></svg>Kız</button>
     <button class="hero" data-hero="boy"><svg viewBox="0 0 60 70" width="54" height="63"><circle cx="30" cy="20" r="12" fill="#eab995"/><path d="M17 19a13 13 0 0 1 26 0c-3-3-8-4-13-4s-10 1-13 4z" fill="#2a1a0f"/><circle cx="25" cy="21" r="1.6" fill="#1b120c"/><circle cx="35" cy="21" r="1.6" fill="#1b120c"/><rect x="19" y="35" width="22" height="18" rx="5" fill="#2e74d8"/><rect x="19" y="44" width="22" height="4" fill="#f2c230"/><rect x="20" y="53" width="20" height="9" rx="2" fill="#3d4a57"/></svg>Erkek</button>
   </div>
@@ -371,7 +377,7 @@ function detect(){
   if(workerReady){
     if(workerBusy) return;
     lastVT = video.currentTime; workerBusy=true;
-    const wantMask = !!body.base && (S.mode==='turn' ? true : (!useBackView() && (maskTick++ % (Q.level>=2?3:2))===0));
+    const wantMask = !!body.base && useReal() && (S.mode==='turn' ? true : (!useBackView() && (maskTick++ % (Q.level>=2?3:2))===0));
     createImageBitmap(video).then(bmp=>{ poseWorker.postMessage({type:'frame', bmp, ts:performance.now(), wantMask}, [bmp]); }).catch(()=>{ workerBusy=false; });
     return;
   }
@@ -927,16 +933,26 @@ function buildKid(kind){
   root.scale.setScalar(1.05);
   return {root,hips,spine,head,tail,shL:L.sh,elL:L.el,shR:R.sh,elR:R.el,hipL:LL.hp,knL:LL.kn,hipR:RL.hp,knR:RL.kn,phase:0};
 }
-let kid=null;
+let kid=null; const kidPool=[];
+let avatarMode='real'; try{ if(localStorage.getItem('ormanKosusuGorunum')==='3d') avatarMode='3d'; }catch(e){}
+function useReal(){ return !S.keyboard && avatarMode==='real'; }
 function addKidRing(k){ const r=new THREE.Mesh(new THREE.RingGeometry(0.42,0.52,32), new THREE.MeshBasicMaterial({color:0xffd34d, transparent:true, opacity:0.85, depthWrite:false, fog:false})); r.rotation.x=-Math.PI/2; r.position.y=0.03; k.root.add(r); }
 function setHero(kind){
   heroKind=kind; try{ localStorage.setItem(HERO_KEY,kind); }catch(e){}
-  if(kid) scene.remove(kid.root);
-  kid=buildKid(kind); addKidRing(kid); scene.add(kid.root);
+  for(const k of kidPool) if(k) scene.remove(k.root);
+  kidPool[0]=buildKid(kind); kidPool[1]=buildKid(kind==='girl'?'boy':'girl');
+  kidPool.forEach(k=>{ addKidRing(k); scene.add(k.root); k.root.visible=false; });
+  kid=kidPool[0];
   document.querySelectorAll('.hero[data-hero]').forEach(b=>b.classList.toggle('sel', b.dataset.hero===kind));
 }
 const lerp=(a,b,k)=>a+(b-a)*k;
 function animateKid(dt){
+  if(!players.length){ kidPool.forEach(k=>k.root.visible=false); return; }
+  kidPool.forEach((k,i)=>{ if(i>=players.length) k.root.visible=false; });
+  forEachPlayer(p=>{ kid=kidPool[p.i]; animateKidOne(dt); });
+  kid=kidPool[0];
+}
+function animateKidOne(dt){
   if(!kid) return;
   const t=S.t, K=kid, k=Math.min(1,dt*14);
   const active = S.mode==='play' || S.mode==='menu' || S.mode==='over';
@@ -975,7 +991,7 @@ function animateKid(dt){
   K.elL.rotation.x=lerp(K.elL.rotation.x,g.eL,k); K.elR.rotation.x=lerp(K.elR.rotation.x,g.eR,k);
   K.head.rotation.x = -K.spine.rotation.x*0.6 + (S.hitFlash>0.2?Math.sin(t*40)*0.15:0);
   if(K.tail){ K.tail.rotation.x=lerp(K.tail.rotation.x, 0.5+(running?Math.sin(p*2)*0.3:0)+(jumping?-0.6:0), k); K.tail.rotation.z=running?Math.sin(p)*0.25:0; }
-  const tx=(S.mode==='play'||S.mode==='paused')?S.px*LANE_W:0;
+  const tx=trackX(PI)+((S.mode==='play'||S.mode==='paused')?S.px*laneW():0);
   const vx=(tx-K.root.position.x);
   K.root.position.x=lerp(K.root.position.x,tx,Math.min(1,dt*12));
   K.root.position.y=lerp(K.root.position.y,g.rootY,Math.min(1,dt*20));
@@ -1159,8 +1175,8 @@ function updateCutout(m){ const p=players[PI]; if(p) p.cut.updateCutout(m); }
 function updateCutoutRGBA(a,w,h){ const p=players[PI]; if(p) p.cut.updateCutoutRGBA(a,w,h); }
 function useBackView(){ return players.length>0 && players.every(p=>p.cut.useBackView()); }
 function updatePlayerView(dt){
-  let any=false; forEachPlayer(p=>{ if(p.cut.updatePlayerView(dt)) any=true; });
-  if(kid) kid.root.visible = !any && S.mode!=='calib' && S.mode!=='turn';
+  forEachPlayer(p=>{ let real=false; if(useReal()) real=p.cut.updatePlayerView(dt); else { p.cut.mesh.visible=false; p.cut.blob.visible=false; }
+    const k=kidPool[p.i]; if(k) k.root.visible = !real && S.mode!=='calib' && S.mode!=='turn'; });
 }
 let latestLms=[];
 function hipXOf(L){ return 1-((L[23].x+L[24].x)/2); }
@@ -1352,7 +1368,7 @@ function update(dt){
       if(!S.calibOkSince) S.calibOkSince=t;
       if(t-S.calibOkSince>1.6){
         forEachPlayer(p=>{ const c=body.cur; body.base={hipY:c.hipY, shY:c.shY, torso:c.torso, shW:c.shW, hipX:c.hipX}; body.lane=0; });
-        if(useBackView()) startCountdown(); else startTurn();
+        if(!useReal() || useBackView()) startCountdown(); else startTurn();
       }
     } else S.calibOkSince=0;
     return;
@@ -1672,6 +1688,9 @@ setHero(heroKind);
 function setNP(n){ NP=n; try{ localStorage.setItem('ormanKosusuNP',String(n)); }catch(e){} document.querySelectorAll('.np').forEach(b=>b.classList.toggle('sel', +b.dataset.np===n)); }
 document.querySelectorAll('.np').forEach(b=>b.onclick=()=>{ setNP(+b.dataset.np); audioInit(); say(+b.dataset.np===2?'İki oyuncu':'Tek oyuncu',true); });
 setNP(NP);
+function setAV(m){ avatarMode=m; try{ localStorage.setItem('ormanKosusuGorunum',m); }catch(e){} document.querySelectorAll('.av').forEach(b=>b.classList.toggle('sel', b.dataset.av===m)); }
+document.querySelectorAll('.av').forEach(b=>b.onclick=()=>{ setAV(b.dataset.av); audioInit(); say(b.dataset.av==='3d'?'3D karakter':'Gerçek görüntü',true); });
+setAV(avatarMode);
 document.querySelectorAll('.scn').forEach(b=>b.onclick=async ()=>{ audioInit(); const id=b.dataset.scn; const def=THEMES.find(t=>t.id===id); if(def.heavy && !builtThemes[id]){ show('loading'); $('loadMsg').textContent='Gerçekçi orman yükleniyor... (güçlü cihaz önerilir)'; } await setTheme(id); show('menu'); say(def.name,true); });
 await setTheme(themeId);
 updMusicBtn();
