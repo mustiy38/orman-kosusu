@@ -70,7 +70,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 <canvas id="hud"></canvas>
 <canvas id="cam" width="320" height="180" class="hidden"></canvas>
 <video id="video" playsinline muted></video>
-<div id="cornerBtns" style="position:fixed;right:16px;bottom:16px;z-index:20;display:flex;gap:8px">
+<div id="cornerBtns" style="position:fixed;right:16px;top:12px;z-index:20;display:flex;gap:8px">
   <button id="btnFull" class="sec" style="font-size:16px;padding:8px 18px;margin:0">Tam ekran</button>
   <button id="btnHome" class="sec" style="font-size:16px;padding:8px 18px;margin:0">Ana ekran</button>
   <button id="btnMusic" class="sec" style="font-size:16px;padding:8px 18px;margin:0">Müzik: Açık</button>
@@ -655,7 +655,17 @@ async function buildBeach(){
 // ---------- 5) DANS (neon koridor, 4 basamak) ----------
 function isDance(){ return themeId==='dance' || themeId==='neon'; }
 function isNeon(){ return themeId==='neon'; }
-const DTRAVEL=18, DWIN=0.32;
+const DTRAVEL=12, DWIN=0.5, DLATE=0.65, BAND=4.2, DGAP=1.6;
+// çocuklar için sade akış: kareler en az DGAP saniye arayla, aynı anda tek kare, kaçış kutusu seyrek
+function easyChart(ch){
+  ch=ch.slice().sort((a,b)=>a.t-b.t); const out=[]; let last=-9, lastDodge=-99; const two=players.length===2;
+  for(let i=0;i<ch.length;){ let j=i; while(j<ch.length && Math.abs(ch[j].t-ch[i].t)<0.02) j++; const grp=ch.slice(i,j); i=j; const t=grp[0].t;
+    if(t<2.5 || t-last<DGAP) continue;
+    const dg=grp.find(c=>c.dodge); if(dg){ if(t-lastDodge>=18){ out.push(dg); lastDodge=t; last=t; } continue; }
+    if(two){ const p0=grp.find(c=>c.pad<2), p1=grp.find(c=>c.pad>=2); if(p0) out.push(p0); if(p1) out.push(p1); } else out.push(grp[0]);
+    last=t; }
+  return out;
+}
 // tek oyuncu: 0 sol ayak, 1 sağ ayak (altta) · 2 sol el, 3 sağ el (üstte)
 // iki oyuncu: 0-1 birinci oyuncunun ayakları, 2-3 ikinci oyuncunun ayakları (hepsi altta)
 const DL1=[{x:-0.85,y:0.02,hand:false},{x:0.85,y:0.02,hand:false},{x:-1.75,y:2.05,hand:true},{x:1.75,y:2.05,hand:true}];
@@ -712,10 +722,11 @@ async function buildDance(variant){
   const dodgeFill=new THREE.MeshBasicMaterial({color:0xff3fd2, transparent:true, opacity:0.12, side:THREE.DoubleSide, depthWrite:false});
 
   const handMats=[new THREE.MeshBasicMaterial({map:handTex('#19e6c8',false), side:THREE.DoubleSide}), new THREE.MeshBasicMaterial({map:handTex('#ff3fd2',true), side:THREE.DoubleSide})];
-  const tileGeo=new THREE.BoxGeometry(1.0,0.08,0.9), handGeo=new THREE.BoxGeometry(0.9,0.9,0.08);
+  const tileGeo=new THREE.BoxGeometry(0.95,0.07,BAND), handGeo=new THREE.BoxGeometry(0.75,0.45,BAND);
+  const bandMats=[0x19e6c8,0xff3fd2].map(c=>new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:0.88}));
   const ringGeo=new THREE.RingGeometry(0.35,0.5,28);
   SC_PARENT=null;
-  const ref={pads, footMats, handMats, fistMats, dodgeGeo, dodgeMats, dodgeFill, tileGeo, handGeo, ringGeo, G, layoutPads};
+  const ref={pads, bandMats, footMats, handMats, fistMats, dodgeGeo, dodgeMats, dodgeFill, tileGeo, handGeo, ringGeo, G, layoutPads};
   ref.dodgeBox=dodgeBox;
   dance=ref;
   const sky=new THREE.Color(0x050308);
@@ -823,18 +834,18 @@ function songStart(){
   if(ownSong){
     const s=AC.createBufferSource(); s.buffer=ownSong.buffer; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=500; const g=AC.createGain(); g.gain.value=0.4;
     s.connect(f).connect(g).connect(mOut()); s.start(SNG.start); SNG.src=s; SNG.filt=f; SNG.gain=g;
-    SNG.dur=Math.min(ownSong.buffer.duration,300); D.chart=ownChart(ownSong); SNG.song=null;
+    SNG.dur=Math.min(ownSong.buffer.duration,300); D.chart=easyChart(ownChart(ownSong)); SNG.song=null;
   } else {
     const sg=SONGS.find(s=>s.id===songChoice)||SONGS[0]; SNG.song=sg; SNG.next=SNG.start; SNG.step=0; SNG.dur=sg.bars*16*(60/sg.bpm/4);
-    D.chart=builtinChart(sg); SNG.tileSteps=new Set(D.chart.map(c=>c.st)); SNG.leadUntil=0; clearInterval(SNG.timer); SNG.timer=setInterval(songScheduleBuiltin,25);
+    D.chart=easyChart(builtinChart(sg)); SNG.tileSteps=new Set(D.chart.map(c=>c.st)); SNG.leadUntil=0; clearInterval(SNG.timer); SNG.timer=setInterval(songScheduleBuiltin,25);
   }
   D.ci=0;
 }
 // doğru basış: melodiyi / şarkıyı aç
 function songOnHit(tile){
   if(!AC) return; const now=AC.currentTime;
-  const idx=D.chart.findIndex(c=>c.t===tile.tHit && c.pad===tile.pad);
-  const nextT = (idx>=0 && idx+1<D.chart.length) ? D.chart[idx+1].t : tile.tHit+1;
+  const nx=D.chart.find(c=>c.t>tile.tHit+0.02);
+  const nextT = nx ? nx.t : tile.tHit+1.5;
   if(SNG.song){
     const sg=SNG.song, sp=60/sg.bpm/4, st=Math.round(tile.tHit/sp), bar=Math.floor(st/16), s=st%16, root=sg.key+sg.prog[bar%4], chorus=(bar%16)>=8;
     let n=sg.mel[s]; if(n<0) n=(st%3);
@@ -887,11 +898,11 @@ function danceUpdate(dt){
   // kareleri şarkı zamanına göre gönder
   while(D.ci<D.chart.length && D.chart[D.ci].t - DLEAD <= t){ const c=D.chart[D.ci++];
     if(c.dodge){ const side=c.dodge==='L'?-1:1; const g=new THREE.Group(); g.add(new THREE.LineSegments(dance.dodgeGeo, dance.dodgeMats[side<0?0:1])); g.add(new THREE.Mesh(dance.dodgeBox, dance.dodgeFill)); g.position.set(side*1.35,1.5,-40); scene.add(g); D.tiles.push({dodge:c.dodge, tHit:c.t, mesh:g, born:c.t-DLEAD}); continue; }
-    const d=DPAD()[c.pad]; const m=d.hand? new THREE.Mesh(dance.handGeo, d.fist?dance.fistMats[c.pad%2]:dance.handMats[c.pad%2]) : new THREE.Mesh(dance.tileGeo, dance.footMats[c.pad%2]); m.position.set(d.x,d.hand?d.y:0.06,-40); scene.add(m); D.tiles.push({pad:c.pad, tHit:c.t, mesh:m, born:c.t-DLEAD}); }
+    const d=DPAD()[c.pad]; const m=new THREE.Mesh(d.hand?dance.handGeo:dance.tileGeo, dance.bandMats[c.pad%2]); m.position.set(d.x,d.hand?d.y:0.05,-40-BAND/2); scene.add(m); D.tiles.push({pad:c.pad, tHit:c.t, mesh:m, born:c.t-DLEAD}); }
   // vuruşa göre neon nabzı
   const beatLen=SNG.song?60/SNG.song.bpm:(userSong()?60/userSong().bpm:0.5); const ph=(t%beatLen)/beatLen; dance.G.children.forEach(()=>{});
   for(const tile of D.tiles){
-    tile.mesh.position.z = -(tile.tHit-t)*DTRAVEL + 0.2;
+    tile.mesh.position.z = -(tile.tHit-t)*DTRAVEL + 0.2 - (tile.dodge?0:BAND/2);
     if(tile.done) continue;
     if(tile.dodge){
       if(t>=tile.tHit){ tile.done=true;
@@ -902,19 +913,19 @@ function danceUpdate(dt){
       continue;
     }
     const s=D.step[tile.pad];
-    if(Math.abs(s-tile.tHit)<=DWIN && s>=tile.born){
+    if(s>=tile.tHit-DWIN && s<=tile.tHit+DLATE && s>=tile.born){
       tile.done=true; tile.mesh.visible=false; const e=Math.abs(s-tile.tHit); const ow=danceOwner(tile.pad);
       D.comboP[ow]++; D.combo=D.comboP[0]; D.best=Math.max(D.best,D.comboP[ow]);
-      const great=e<0.13; const pts=(great?10:5)+Math.min(10,Math.floor(D.comboP[ow]/5));
+      const great=e<0.3; const pts=(great?10:5)+Math.min(10,Math.floor(D.comboP[ow]/5));
       usePlayer(ow); addScoreQuiet(pts,'step',true); usePlayer(0); D.ratingP[ow]={txt:great?(isNeon()?'MÜKEMMEL':'HARİKA'):'İYİ', col:great?'#7dff8a':'#ffd34d', t:S.t};
       if(isNeon() && D.comboP[ow]>0 && D.comboP[ow]%10===0){ const BN=[['İNANILMAZ!','#ff3fd2'],['TEBRİKLER!','#19e6c8'],['MUHTEŞEM!','#ff8a1c'],['SÜPERSİN!','#3fb8ff']]; const b=BN[Math.floor(Math.random()*BN.length)]; D.banner={txt:b[0], col:b[1], t:S.t, ow}; }
       danceBurst(tile.pad,true); D.step[tile.pad]=-99; songOnHit(tile);
-    } else if(t>tile.tHit+DWIN){
+    } else if(t>tile.tHit+DLATE){
       tile.done=true; const ow=danceOwner(tile.pad); D.comboP[ow]=0; D.combo=D.comboP[0]; usePlayer(ow); addScoreQuiet(-3,'step',false); usePlayer(0); D.ratingP[ow]={txt:'KAÇTI', col:'#ff6a5a', t:S.t}; danceBurst(tile.pad,false); songOnMiss();
     }
   }
-  for(const tile of D.tiles) if(t>tile.tHit+1) scene.remove(tile.mesh);
-  D.tiles=D.tiles.filter(x=>t<=x.tHit+1);
+  for(const tile of D.tiles) if(t>tile.tHit+1.6) scene.remove(tile.mesh);
+  D.tiles=D.tiles.filter(x=>t<=x.tHit+1.6);
   for(const f of D.fx){ const k=(S.t-f.t)/0.6; f.m.scale.setScalar(1+k*1.8); f.m.material.opacity=Math.max(0,1-k); }
   D.fx=D.fx.filter(f=>{ if(S.t-f.t>0.6){ scene.remove(f.m); return false; } return true; });
   dance.pads.forEach(p=>{ p.fill.material.opacity=Math.max(0,p.fill.material.opacity-dt*2.5); });
@@ -2066,10 +2077,11 @@ function drawHUD(){
   // puan panelleri
   players.forEach((p,i)=>{
     const pw=fs*7.2, x = (two && i===1) ? W-16-pw-(S.keyboard?0:0) : 16;
-    panel(x,16,pw,fs*2.2);
-    ctx.fillStyle=PCOL[i]; circle(x+fs*0.9,16+fs*1.1,fs*0.5); ctx.fillStyle='#b47a00'; circle(x+fs*0.9,16+fs*1.1,fs*0.3);
-    text(String(p.score),x+fs*1.7,16+fs*0.85,fs*1.15,'#fff','left');
-    text(two?(i+1)+'. Oyuncu':'En iyi: '+best,x+fs*1.7,16+fs*1.7,fs*0.5,two?PCOL[i]:'#d7efe6','left',700);
+    const Y0=(two&&i===1)?68:16;
+    panel(x,Y0,pw,fs*2.2);
+    ctx.fillStyle=PCOL[i]; circle(x+fs*0.9,Y0+fs*1.1,fs*0.5); ctx.fillStyle='#b47a00'; circle(x+fs*0.9,Y0+fs*1.1,fs*0.3);
+    text(String(p.score),x+fs*1.7,Y0+fs*0.85,fs*1.15,'#fff','left');
+    text(two?(i+1)+'. Oyuncu':'En iyi: '+best,x+fs*1.7,Y0+fs*1.7,fs*0.5,two?PCOL[i]:'#d7efe6','left',700);
     // koşu göstergesi
     if(!S.keyboard && !isDance() && !isWall()){
       const bx=x, by=16+fs*2.4, bw=pw, bh=fs*0.42;
