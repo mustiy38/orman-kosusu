@@ -1392,7 +1392,7 @@ function update(dt){
   if(S.mode==='count'){
     const k=3-Math.floor(t-S.countStart);
     if(k!==S.lastCount){ S.lastCount=k; if(k>0){ sfx.tick(); say(String(k),true);} }
-    if(t-S.countStart>=3){ S.mode='play'; sfx.go(); say('Başla!',true); }
+    if(t-S.countStart>=3){ S.mode='play'; sfx.go(); say('Başla!',true); kayit('oyun başladı'); }
     moveWorld(1.5*dt,dt); return;
   }
   if(S.mode==='paused'){
@@ -1643,6 +1643,73 @@ function drawCalib(){
   if(ok && S.calibOkSince){ const k=clamp((S.t-S.calibOkSince)/1.6,0,1); ctx.fillStyle='rgba(255,255,255,.2)'; ctx.fillRect(vx,vy+vh+16,vw,14); ctx.fillStyle='#5fd068'; ctx.fillRect(vx,vy+vh+16,vw*k,14); }
 }
 
+// ================== GİRİŞ KAYDI (Google Formu) ==================
+const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
+const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
+const SURUM="r11";
+function cihazId(){let id=null;try{id=localStorage.getItem("ok-cihaz");}catch(e){}
+  if(!id){const h="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";id="";for(let i=0;i<6;i++)id+=h[Math.floor(Math.random()*h.length)];try{localStorage.setItem("ok-cihaz",id);}catch(e){}}
+  return id;}
+function telefonMarka(m){ // model kodundan marka (bilinen kaliplar)
+  if(/^(SM|GT|SC|SCV|SHV)-/i.test(m))return "Samsung";
+  if(/^(iPhone|iPad)$/.test(m))return "Apple";
+  if(/^Pixel/i.test(m))return "Google";
+  if(/^(Redmi|POCO|Mi |Xiaomi)/i.test(m)||/^\d{4,5}[A-Z0-9]{3,6}$/.test(m)||/^M\d{4}[A-Z]\d/.test(m))return "Xiaomi";
+  if(/^RMX\d/i.test(m))return "Realme";
+  if(/^CPH\d/i.test(m))return "Oppo";
+  if(/^V\d{4}/.test(m))return "vivo";
+  if(/^[A-Z]{3}-[A-Z]{1,2}\d{1,2}/.test(m))return "Huawei/Honor";
+  if(/^(moto|motorola|XT\d)/i.test(m))return "Motorola";
+  if(/^(GM |General Mobile)/i.test(m))return "General Mobile";
+  return "";
+}
+let telefonSoz=null;
+function telefonBilgisi(){ // "Samsung SM-F966B · Android 16 · Chrome 141 · ekran 412x915" (Android Chrome'da model kodu; iPhone'da yalniz iPhone)
+  if(telefonSoz)return telefonSoz;
+  telefonSoz=(async()=>{
+    const ua=navigator.userAgent||"";let model="",isletim="",tarayici="";
+    try{const d=navigator.userAgentData;
+      if(d&&d.getHighEntropyValues){
+        const h=await Promise.race([d.getHighEntropyValues(["model","platform","platformVersion","fullVersionList"]),new Promise(r=>setTimeout(()=>r({}),1500))]);
+        model=(h.model||"").trim();const pl=h.platform||d.platform||"";
+        if(pl==="Android"&&h.platformVersion)isletim="Android "+String(h.platformVersion).split(".")[0];
+        const br=(h.fullVersionList||d.brands||[]).find(x=>!/Not.?A.?Brand|Chromium/i.test(x.brand));
+        if(br)tarayici=br.brand.replace(/^Google /,"")+" "+String(br.version).split(".")[0];}
+    }catch(e){}
+    let m=ua.match(/\(Linux; Android ([\d.]+); ([^;)]+)/);
+    if(m){if(!isletim)isletim="Android "+m[1].split(".")[0];if(!model&&m[2]!=="K")model=m[2].replace(/ Build\/.*$/,"").trim();}
+    m=ua.match(/\((iPhone|iPad)[^)]*? OS ([\d_]+)/);
+    if(m){model=model||m[1];isletim="iOS "+m[2].split("_").slice(0,2).join(".");}
+    if(!isletim){m=ua.match(/Android ([\d.]+)/);if(m)isletim="Android "+m[1].split(".")[0];}
+    if(!isletim){m=ua.match(/Windows NT [\d.]+|Mac OS X [\d_]+|Linux/);if(m)isletim=m[0].replace(/_/g,".").replace("Windows NT 10.0","Windows").replace(/Mac OS X/,"macOS");}
+    if(!tarayici){m=ua.match(/SamsungBrowser\/(\d+)/)||ua.match(/EdgA?\/(\d+)/)||ua.match(/(?:CriOS|Chrome)\/(\d+)/)||ua.match(/(?:FxiOS|Firefox)\/(\d+)/)||ua.match(/Version\/(\d+)[^ ]* (?:Mobile\/\S+ )?Safari/);
+      if(m)tarayici=(/Samsung/.test(m[0])?"Samsung Internet":/Edg/.test(m[0])?"Edge":/Chrome|CriOS/.test(m[0])?"Chrome":/Firefox|FxiOS/.test(m[0])?"Firefox":"Safari")+" "+m[1];}
+    const marka=telefonMarka(model);
+    const bas=model?(marka&&marka!=="Apple"?marka+" "+model:model):"model bilinmiyor";
+    const kip=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)?"uygulama":"";
+    return [bas,isletim,tarayici,`ekran ${screen.width}x${screen.height}`,kip].filter(Boolean).join(" · ");
+  })().catch(()=>"model bilinmiyor");
+  return telefonSoz;
+}
+function oyunAyari(){
+  const np=(players.length||NP)===2?"İki oyuncu":"Tek oyuncu";
+  const kip=S.keyboard?(IS_TOUCH?"Dokunmatik":"Klavye"):"Kamera";
+  const gor=S.keyboard?("3D "+(heroKind==="girl"?"kız":"erkek")):(avatarMode==="3d"?"3D "+(heroKind==="girl"?"kız":"erkek"):"Gerçek görüntü");
+  return [np,kip,gor].join(" · ");
+}
+async function kayit(olay, puan){
+  try{
+    if(location.protocol==="file:") return;
+    const b=new URLSearchParams();
+    b.append(FORM_F.cihaz,cihazId()); b.append(FORM_F.olay,olay);
+    const th=THEMES.find(t=>t.id===themeId); b.append(FORM_F.sahne,th?th.name:themeId);
+    b.append(FORM_F.ayar,oyunAyari());
+    if(puan!==undefined) b.append(FORM_F.puan,String(puan));
+    b.append(FORM_F.bilgi,(await telefonBilgisi())+" · "+SURUM);
+    fetch(FORM_URL,{method:"POST",mode:"no-cors",body:b,keepalive:true}).catch(()=>{});
+  }catch(e){}
+}
+
 // ================== AKIŞ ==================
 function show(id){ ['menu','loading','over'].forEach(x=>$(x).classList.toggle('hidden', x!==id)); }
 function startCalib(){ show(null); resetGame(); players.forEach(p=>{ p.body.base=null; p.body.cur=null; }); S.mode='calib'; S.calibOkSince=0; say('Kameranın karşısına geç',true); }
@@ -1650,6 +1717,7 @@ function startTurn(){ S.mode='turn'; S.turn={phase:'wait', start:now(), backSinc
 function startCountdown(){ show(null); S.mode='count'; S.countStart=now(); S.lastCount=-1; players.forEach(p=>p.body.jumpUntil=0); }
 function endGame(){
   S.mode='over';
+  saveP(); kayit('oyun bitti', players.map(p=>p.score).join(' - '));
   if(S.score>best){ best=S.score; try{ localStorage.setItem('ormanKosusuBest',best); }catch(e){} }
   saveP();
   const keys=['run','jump','duck','lane','pose','hand','coin'];
@@ -1693,6 +1761,7 @@ document.querySelectorAll('.av').forEach(b=>b.onclick=()=>{ setAV(b.dataset.av);
 setAV(avatarMode);
 document.querySelectorAll('.scn').forEach(b=>b.onclick=async ()=>{ audioInit(); const id=b.dataset.scn; const def=THEMES.find(t=>t.id===id); if(def.heavy && !builtThemes[id]){ show('loading'); $('loadMsg').textContent='Gerçekçi orman yükleniyor... (güçlü cihaz önerilir)'; } await setTheme(id); show('menu'); say(def.name,true); });
 await setTheme(themeId);
+kayit('açılış');
 updMusicBtn();
 if(IS_TOUCH){ $('btnKb').textContent='Dokunarak Dene'; $('menuTip').textContent='Telefonu yan çevirip bir yere dayayın, 2-3 adım geri çekilin. Dokunarak modda: kaydırarak şerit değiştir, yukarı zıpla, aşağı eğil.'; }
 resetGame();
