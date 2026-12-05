@@ -2357,7 +2357,7 @@ setSong(songChoice); usrBtn('jbl');
   if(USR.jbl) setSong('jbl'); else setSong('neon');
   updSongRow();
 })();
-function updSongRow(){ $('songRow').classList.toggle('hidden', !isDance() || !!USR.jbl);  }
+function updSongRow(){ $('songRow').classList.add('hidden'); }
 await setTheme(themeId); updSongRow();
 kayit('açılış');
 updMusicBtn();
