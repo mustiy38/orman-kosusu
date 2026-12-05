@@ -658,7 +658,7 @@ async function buildBeach(){
 function isDance(){ return themeId==='dance' || themeId==='dance2' || themeId==='dance3' || themeId==='neon'; }
 function danceLevel(){ return themeId==='dance3'?3 : themeId==='dance2'?2 : 1; }
 // seviye: şerit aralığı (sn), şeridin hızı, erken / geç basma payı
-const DANCE_LV=[null,{gap:1.6,travel:12,win:0.5,late:0.65},{gap:1.05,travel:14,win:0.42,late:0.5},{gap:0.65,travel:16.5,win:0.34,late:0.4}];
+const DANCE_LV=[null,{gap:1.6,travel:12,win:0.5,late:0.65},{gap:1.05,travel:14,win:0.42,late:0.5},{gap:0.45,travel:19,win:0.28,late:0.32}];
 function danceApplyLevel(){ const L=DANCE_LV[danceLevel()]; DGAP=L.gap; DTRAVEL=L.travel; DWIN=L.win; DLATE=L.late; DLEAD=40/DTRAVEL; }
 function isNeon(){ return themeId==='neon'; }
 let DTRAVEL=12, DWIN=0.5, DLATE=0.65, DGAP=1.6; const BAND=4.2;
