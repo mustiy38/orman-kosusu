@@ -842,8 +842,8 @@ function songStart(){
   SNG.start=AC.currentTime+0.4; SNG.playing=true;
   const ownSong=userSong();
   if(ownSong){
-    const s=AC.createBufferSource(); s.buffer=ownSong.buffer; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=500; const g=AC.createGain(); g.gain.value=0.4;
-    s.connect(f).connect(g).connect(mOut()); s.start(SNG.start); SNG.src=s; SNG.filt=f; SNG.gain=g;
+    const s=AC.createBufferSource(); s.buffer=ownSong.buffer; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=18000; const hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=20; const g=AC.createGain(); g.gain.value=1;
+    s.connect(hp).connect(f).connect(g).connect(mOut()); s.start(SNG.start); SNG.src=s; SNG.filt=f; SNG.hp=hp; SNG.gain=g;
     SNG.dur=Math.min(ownSong.buffer.duration,300); D.chart=easyChart(ownChart(ownSong)); SNG.song=null;
   } else {
     const sg=SONGS.find(s=>s.id===songChoice)||SONGS[0]; SNG.song=sg; SNG.next=SNG.start; SNG.step=0; SNG.dur=sg.bars*16*(60/sg.bpm/4);
@@ -863,17 +863,19 @@ function songOnHit(tile){
     mTone(NOTE(root+12+sg.scale[n%sg.scale.length]+(chorus?12:0)), at, 0.22, sg.lead, chorus?0.09:0.075, 3000);
     if(chorus) mTone(NOTE(root+24+sg.scale[(n+2)%sg.scale.length]), at, 0.18, 'triangle', 0.04);
     SNG.leadUntil=Math.max(SNG.leadUntil, nextT+0.01);
-  } else if(SNG.filt){
-    SNG.filt.frequency.cancelScheduledValues(now); SNG.filt.frequency.setTargetAtTime(18000, now, 0.03);
-    SNG.gain.gain.cancelScheduledValues(now); SNG.gain.gain.setTargetAtTime(1, now, 0.03);
-    const close=SNG.start+nextT+0.25; SNG.filt.frequency.setTargetAtTime(500, Math.max(now+0.05,close), 0.12); SNG.gain.gain.setTargetAtTime(0.4, Math.max(now+0.05,close), 0.12);
+  } else if(SNG.filt){ songTone(true, now);
+    const close=SNG.start+nextT+0.25; songTone(false, Math.max(now+0.05,close));
   }
 }
+// kendi şarkısı / JBL: ses seviyesi hep aynı; kaçırınca yalnız bas ve tizler kesilir, doğru basınca tam ses
+function songTone(open, at, now){ if(!SNG.filt) return; const k=open?0.03:0.08;
+  if(open||now){ SNG.filt.frequency.cancelScheduledValues(at); SNG.hp.frequency.cancelScheduledValues(at); SNG.gain.gain.cancelScheduledValues(at); }
+  SNG.filt.frequency.setTargetAtTime(open?18000:2200, at, k); SNG.hp.frequency.setTargetAtTime(open?20:450, at, k); SNG.gain.gain.setTargetAtTime(open?1:1.15, at, k); }
 function songOnMiss(){
   if(!AC) return; const now=AC.currentTime;
   tone(110,0.18,'square',0.08,0,-40);
   if(SNG.song) SNG.leadUntil=Math.min(SNG.leadUntil, songTime());
-  else if(SNG.filt){ SNG.filt.frequency.cancelScheduledValues(now); SNG.filt.frequency.setTargetAtTime(500, now, 0.05); SNG.gain.gain.cancelScheduledValues(now); SNG.gain.gain.setTargetAtTime(0.4, now, 0.05); }
+  else if(SNG.filt) songTone(false, now, true);
 }
 function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.src){ try{ SNG.src.stop(); }catch(e){} SNG.src=null; } }
 function songName(){ return isUserSong() ? (songChoice==='jbl'?'JBL':(userSong()?userSong().name:'Kendi şarkın')) : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
