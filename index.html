@@ -2323,7 +2323,8 @@ function endGame(){
   }
   show('over'); say(players.length===2?'Tur bitti. '+$('bestLine').textContent:'Tur bitti. Puanın '+S.score,true); sfx.good();
 }
-async function waitAssets(){ if(loadPct<100){ show('loading'); $('loadMsg').textContent='Gerçekçi orman yükleniyor...'; } await assetsReady; }
+async function waitAssets(){ if(loadPct<100){ show('loading'); $('loadMsg').textContent='Gerçekçi orman yükleniyor...'; } await assetsReady;
+  if(isDance() && !songsDone){ show('loading'); $('loadMsg').textContent='Şarkılar hazırlanıyor...'; await songsReady; } }
 $('loadLine').textContent='';
 
 $('btnCam').onclick = async ()=>{
@@ -2362,7 +2363,8 @@ $('songFile').onchange=async (e)=>{ const f=e.target.files[0]; if(!f) return; sh
 const wantUsr = isUserSong() ? songChoice : null; if(wantUsr) songChoice='neon';
 setSong(songChoice); usrBtn('jbl');
 // cihazda kayıtlı şarkıları hatırla. JBL ilk kez: daha önce "Kendi şarkım" olarak yüklenen şarkı JBL olur.
-(async()=>{
+let songsDone=false;
+const songsReady=(async()=>{
   let j=await idbGet('jbl'), o=await idbGet('sarki');
   if(!j && JBL_EMBED){ try{ const bin=atob(JBL_EMBED), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); j={name:'JBL', data:u.buffer}; await idbPut('jbl',j); }catch(e){ console.warn(e); } }
   if(!j && o){ j=o; await idbPut('jbl',o); o=null; await idbPut('sarki',null); try{ if(localStorage.getItem('ormanKosusuSarki')==='own') localStorage.setItem('ormanKosusuSarki','jbl'); }catch(e){} }
@@ -2373,6 +2375,7 @@ setSong(songChoice); usrBtn('jbl');
   if(REMIX_EMBED){ try{ const bin=atob(REMIX_EMBED), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); USR.remix=await analyzeSong(null, u.buffer, 'REMIX'); }catch(e){ console.warn(e); } }
   if(USR.jbl) setSong('jbl'); else setSong('neon');
   updSongRow();
+  songsDone=true;
 })();
 function updSongRow(){ $('songRow').classList.add('hidden'); }
 await setTheme(themeId); updSongRow();
