@@ -92,6 +92,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero scn" data-scn="snow"><i style="background:linear-gradient(#cfe5f3,#ffffff)"></i>Karlı Dağ</button>
     <button class="hero scn" data-scn="beach"><i style="background:linear-gradient(#8fd3f7,#e8cf98)"></i>Tropik Ada</button>
     <button class="hero scn" data-scn="dance"><i style="background:linear-gradient(90deg,#ff2f78,#3d6bff)"></i>Dans</button>
+    <button class="hero scn" data-scn="neon"><i style="background:linear-gradient(135deg,#ff2f78 0 45%,#111 45% 55%,#3d6bff 55%)"></i>Neon Dans</button>
   </div>
   <div id="songRow" class="hidden"><span>Şarkı:</span>
     <button class="hero sng" data-sng="neon">Neon Koşu</button>
@@ -633,16 +634,20 @@ async function buildBeach(){
 }
 
 // ---------- 5) DANS (neon koridor, 4 basamak) ----------
-function isDance(){ return themeId==='dance'; }
+function isDance(){ return themeId==='dance' || themeId==='neon'; }
+function isNeon(){ return themeId==='neon'; }
 const DTRAVEL=18, DWIN=0.32;
 // tek oyuncu: 0 sol ayak, 1 sağ ayak (altta) · 2 sol el, 3 sağ el (üstte)
 // iki oyuncu: 0-1 birinci oyuncunun ayakları, 2-3 ikinci oyuncunun ayakları (hepsi altta)
 const DL1=[{x:-0.85,y:0.02,hand:false},{x:0.85,y:0.02,hand:false},{x:-1.75,y:2.05,hand:true},{x:1.75,y:2.05,hand:true}];
 const DL2=[{x:-1.8,y:0.02,hand:false},{x:-0.6,y:0.02,hand:false},{x:0.6,y:0.02,hand:false},{x:1.8,y:0.02,hand:false}];
-function DPAD(){ return (players.length===2) ? DL2 : DL1; }
+const DLN=[{x:-0.6,y:0.02,hand:false},{x:0.6,y:0.02,hand:false},{x:-0.55,y:1.75,hand:true,fist:true},{x:0.55,y:1.75,hand:true,fist:true}];
+function DPAD(){ return (players.length===2) ? DL2 : (isNeon()?DLN:DL1); }
+function danceLeanOK(side){ const c=body.cur, B=body.base; if(!c||!B) return true; const dx=(c.hipX-B.hipX)/Math.max(0.03,B.shW); return side==='L' ? dx>0.4 : dx<-0.4; }
 function danceOwner(pad){ return players.length===2 ? (pad<2?0:1) : 0; }
 let dance=null;
-async function buildDance(){
+async function buildDance(variant){
+  const NEON=variant==='neon';
   const G=new THREE.Group(); scene.add(G); SC_PARENT=G; const scatters=[];
   const B=(c)=>new THREE.MeshBasicMaterial({color:c});
   // zemin: koyu, kayan ince çizgiler
@@ -670,23 +675,39 @@ async function buildDance(){
     const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.1,1.0)), new THREE.LineBasicMaterial({color:0xffffff})); g.add(edge);
     G.add(g); pads.push({g,fill});
   }
-  function layoutPads(){ const L=DPAD(); pads.forEach((p,i)=>{ const d=L[i]; p.g.position.set(d.x,d.y,0.2); p.g.rotation.set(d.hand?0:-Math.PI/2,0,0); }); }
+  function layoutPads(){ const L=DPAD(); pads.forEach((p,i)=>{ const d=L[i]; p.g.position.set(d.x,d.y,0.2); p.g.rotation.set(d.hand?0:-Math.PI/2,0,0); p.g.visible=!d.fist; }); deco.forEach(g=>g.visible=NEON && players.length<2); }
+  const deco=[-1.8,1.8].map(x=>{ const g=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.1,1.0)), new THREE.LineBasicMaterial({color:0xffffff})); g.rotation.x=-Math.PI/2; g.position.set(x,0.02,0.2); G.add(g); g.visible=false; return g; });
   // ayak simgeli kare dokuları
   const footTex=(col)=>cTex(128,128,(g,w,h)=>{ g.fillStyle=col; g.fillRect(0,0,w,h); g.fillStyle='rgba(0,0,0,.35)';
     g.beginPath(); g.ellipse(64,74,18,30,0,0,Math.PI*2); g.fill(); [[48,36,7],[60,30,7],[72,30,6.5],[83,35,6],[92,44,5]].forEach(([x,y,r])=>{ g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill(); }); });
   const handTex=(col,mirror)=>cTex(128,128,(g,w,h)=>{ g.fillStyle=col; g.fillRect(0,0,w,h); g.fillStyle='rgba(0,0,0,.35)'; if(mirror){ g.translate(128,0); g.scale(-1,1); }
     g.beginPath(); g.ellipse(64,82,24,26,0,0,Math.PI*2); g.fill(); [[40,46,7,22],[54,36,7,26],[68,34,7,27],[82,40,7,22]].forEach(([x,y,r,l])=>{ g.beginPath(); g.ellipse(x,y+8,r,l/1.6,0,0,Math.PI*2); g.fill(); }); g.beginPath(); g.ellipse(94,74,7,16,-0.7,0,Math.PI*2); g.fill(); });
+  const fistTex=(col)=>cTex(128,128,(g,w,h)=>{ g.fillStyle=col; g.fillRect(0,0,w,h); g.strokeStyle='#101010'; g.lineWidth=6; g.fillStyle='rgba(255,255,255,.85)';
+    const rr=(x,y,w2,h2,r)=>{ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w2,y,x+w2,y+h2,r); g.arcTo(x+w2,y+h2,x,y+h2,r); g.arcTo(x,y+h2,x,y,r); g.arcTo(x,y,x+w2,y,r); g.closePath(); g.fill(); g.stroke(); };
+    rr(26,44,76,54,18); for(let i=0;i<4;i++) rr(30+i*18,30,18,28,8); rr(18,64,32,22,10); });
+  const fistMats=[new THREE.MeshBasicMaterial({map:fistTex('#19e6e0'), side:THREE.DoubleSide}), new THREE.MeshBasicMaterial({map:fistTex('#ff3fd2'), side:THREE.DoubleSide})];
   const footMats=[new THREE.MeshBasicMaterial({map:footTex('#19e6c8')}), new THREE.MeshBasicMaterial({map:footTex('#ff3fd2')})];
+  const dodgeBox=new THREE.BoxGeometry(2.6,3.0,1.6);
+  const dodgeGeo=new THREE.EdgesGeometry(dodgeBox);
+  const dodgeMats=[new THREE.LineBasicMaterial({color:0xff3fd2}), new THREE.LineBasicMaterial({color:0x3fb8ff})];
+  const dodgeFill=new THREE.MeshBasicMaterial({color:0xff3fd2, transparent:true, opacity:0.12, side:THREE.DoubleSide, depthWrite:false});
+
   const handMats=[new THREE.MeshBasicMaterial({map:handTex('#19e6c8',false), side:THREE.DoubleSide}), new THREE.MeshBasicMaterial({map:handTex('#ff3fd2',true), side:THREE.DoubleSide})];
   const tileGeo=new THREE.BoxGeometry(1.0,0.08,0.9), handGeo=new THREE.BoxGeometry(0.9,0.9,0.08);
   const ringGeo=new THREE.RingGeometry(0.35,0.5,28);
   SC_PARENT=null;
-  dance={pads, footMats, handMats, tileGeo, handGeo, ringGeo, G, layoutPads};
+  const ref={pads, footMats, handMats, fistMats, dodgeGeo, dodgeMats, dodgeFill, tileGeo, handGeo, ringGeo, G, layoutPads};
+  ref.dodgeBox=dodgeBox;
+  dance=ref;
   const sky=new THREE.Color(0x050308);
-  return { id:'dance', G, scatters, path:floor, scroll:(mv)=>{ flTex.offset.y+=mv/2; }, postMat:B(0x888888), buildObstacle(){},
-    activate(){ layoutPads(); renderer.toneMapping=THREE.NoToneMapping; scene.environment=null; scene.background=sky; scene.fog=new THREE.Fog(0x050308,20,70);
+  return { id:NEON?'neon':'dance', ref, G, scatters, path:floor, scroll:(mv)=>{ flTex.offset.y+=mv/2; }, postMat:B(0x888888), buildObstacle(){},
+    activate(){ dance=ref; layoutPads(); renderer.toneMapping=THREE.NoToneMapping; scene.environment=null; scene.background=sky; scene.fog=new THREE.Fog(0x050308,20,70);
       hemi.intensity=1.2; sun.intensity=0.6; setShadow(512,{left:-4,right:4,top:6,bottom:-6,near:1,far:40}); } };
 }
+// ================== CİHAZDA SAKLAMA (IndexedDB) ==================
+function idbOpen(){ return new Promise((res,rej)=>{ try{ const r=indexedDB.open('ormanKosusu',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }catch(e){ rej(e); } }); }
+async function idbPut(k,v){ try{ const db=await idbOpen(); await new Promise((res,rej)=>{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }catch(e){ console.warn(e); } }
+async function idbGet(k){ try{ const db=await idbOpen(); return await new Promise((res,rej)=>{ const r=db.transaction('kv').objectStore('kv').get(k); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }catch(e){ return null; } }
 // ================== DANS: ŞARKILAR VE RİTİM ==================
 // Hazır şarkılar oyun içinde sentezlenir (telifsiz, özgün). Kareler şarkının vuruşlarına göre önceden hesaplanır.
 const NOTE=(n)=>440*Math.pow(2,(n-69)/12);
@@ -728,14 +749,17 @@ function builtinChart(sg){
     if(chorus && n>=0 && s%2===0 && s%4!==0 && Math.random()<0.4) put=true;
     if(!put) continue;
     // tek oyuncuda nakaratta ve güçlü notalarda el; yoksa ayaklar sırayla
+    if(isNeon() && !two && bar>=6 && bar%8===4 && s===0){ chart.push({t:st*sp, dodge:(bar/8)%2<1?'L':'R'}); continue; }
+    if(isNeon() && !two && bar>=6 && chorus && s===8){ add(st*sp, st, 2); add(st*sp, st, 3); continue; }
     if(!two && bar>=6 && ((chorus && s%8===0) || (n>=4 && s%4===0 && Math.random()<0.35))){ add(st*sp, st, 2+((st/4)%2)); continue; }
     add(st*sp, st, foot++%2);
   }
   return chart;
 }
-async function analyzeSong(file){
-  audioInit();
-  const buf=await AC.decodeAudioData(await file.arrayBuffer());
+async function analyzeSong(file, rawAB, rawName){
+  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  const ab = rawAB || await file.arrayBuffer();
+  const buf=await AC.decodeAudioData(ab.slice(0));
   const SR=11025, hop=256, hs=hop/SR;
   const off=new OfflineAudioContext(1, Math.ceil(Math.min(buf.duration,300)*SR), SR);
   const src=off.createBufferSource(); src.buffer=buf; const lp=off.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=180;
@@ -757,12 +781,14 @@ async function analyzeSong(file){
       for(let off2=0; off2<lag; off2+=1){ let v=0; for(let p=off2;p<N;p+=lag) v+=o[Math.round(p)]||0; if(v>bb){ bb=v; bestLag=lag; bestOff=off2; } } } }
   const beats=[]; const mean=o.reduce((a,b)=>a+b,0)/N;
   for(let p=bestOff;p<N;p+=bestLag){ let i=Math.round(p), m=i; for(let d=-2;d<=2;d++){ if((o[i+d]||0)>(o[m]||0)) m=i+d; } beats.push({t:m*hs, s:(o[m]||0)/(mean*4+1e-9)}); }
-  return {name:file.name.replace(/\.[^.]+$/,''), buffer:buf, beats, bpm:Math.round(60/(bestLag*hs))};
+  return {name:(rawName||file.name).replace(/\.[^.]+$/,''), buffer:buf, beats, bpm:Math.round(60/(bestLag*hs))};
 }
 function ownChart(os){
   const chart=[]; let foot=0; const half=(60/os.bpm)/2; const two=players.length===2;
   const add=(t,k)=>{ if(two){ chart.push({t,pad:k}); chart.push({t,pad:2+k}); } else chart.push({t,pad:k}); };
   os.beats.forEach((b,i)=>{ if(b.t<3 || b.t>os.buffer.duration-3) return; if(i<8 && i%2) return;
+    if(isNeon() && !two && i%32===16){ chart.push({t:b.t, dodge:(i/32)%2<1?'L':'R'}); return; }
+    if(isNeon() && !two && b.s>1.3 && i%8===0){ add(b.t,2); add(b.t,3); return; }
     if(!two && b.s>1.1 && i%4===0){ add(b.t, 2+((i/4)%2)); return; }
     add(b.t, foot++%2);
     if(b.s>1.5 && i%4===2) add(b.t+half, foot++%2); });
@@ -809,7 +835,7 @@ function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.src){ t
 function songName(){ return songChoice==='own' ? (ownSong?ownSong.name:'Kendi şarkın') : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
 
 const D={posX:0, lastPad:-1, lastStepT:-9, hand:[{up:false},{up:false}], comboP:[0,0], ratingP:[null,null], tiles:[], fx:[], chart:[], ci:0, step:[-99,-99,-99,-99], foot:[{pad:-1,lift:false},{pad:-1,lift:false}], combo:0, best:0, rating:null, pose:null, nextPose:12};
-function danceReset(){ for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.chart=[]; D.ci=0; D.step=[-99,-99,-99,-99]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=12; D.posX=0; D.lastPad=-1; D.lastStepT=-9; D.foot=[]; D.hand=[{up:false},{up:false}]; D.comboP=[0,0]; D.ratingP=[null,null]; songStop(); if(dance) dance.layoutPads(); }
+function danceReset(){ for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.chart=[]; D.ci=0; D.step=[-99,-99,-99,-99]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=12; D.posX=0; D.lastPad=-1; D.lastStepT=-9; D.foot=[]; D.hand=[{up:false},{up:false}]; D.comboP=[0,0]; D.ratingP=[null,null]; D.banner=null; songStop(); if(dance) dance.layoutPads(); }
 function danceStep(p,t){ D.step[p]=t; D.lastPad=p; D.lastStepT=S.t; D.lastStepP=D.lastStepP||[-9,-9]; D.lastStepP[danceOwner(p)]=S.t; if(S.keyboard && p>=2){ kb.pose=p===2?'left':'right'; clearTimeout(D.kbT); D.kbT=setTimeout(()=>{ kb.pose=null; },350); } }
 function dancePadOf(x){ const B=body.base; if(!B) return -1; const r=(x-B.hipX)/Math.max(0.03,B.shW); return r<-0.95?0 : r<0?1 : r<0.95?2 : 3; }
 function danceSense(t){
@@ -821,7 +847,7 @@ function danceSense(t){
     else if(f.lift && a.y > base-0.04*T){ f.lift=false; danceStep(off+k,t); } });
   // eller (yalnız tek oyuncu): bilek omuzun üstüne çıkınca
   if(players.length<2){
-    [[c.lw,c.ls,2],[c.rw,c.rs,3]].forEach(([w,sh,pad])=>{ const h=D.hand[pad-2]; const up=w.v>0.4 && w.y < sh.y-0.15*T;
+    [[c.lw,c.ls,2],[c.rw,c.rs,3]].forEach(([w,sh,pad])=>{ const h=D.hand[pad-2]; const up=w.v>0.4 && w.y < sh.y-(isNeon()?0.02:0.15)*T;
       if(up && !h.up){ h.up=true; danceStep(pad,t); } else if(!up && w.y > sh.y-0.05*T) h.up=false; });
   }
 }
@@ -837,18 +863,28 @@ function danceUpdate(dt){
   if(!S.keyboard) forEachPlayer(()=>danceSense(t));
   // kareleri şarkı zamanına göre gönder
   while(D.ci<D.chart.length && D.chart[D.ci].t - DLEAD <= t){ const c=D.chart[D.ci++];
-    const d=DPAD()[c.pad]; const m=d.hand? new THREE.Mesh(dance.handGeo, dance.handMats[c.pad%2]) : new THREE.Mesh(dance.tileGeo, dance.footMats[c.pad%2]); m.position.set(d.x,d.hand?d.y:0.06,-40); scene.add(m); D.tiles.push({pad:c.pad, tHit:c.t, mesh:m, born:c.t-DLEAD}); }
+    if(c.dodge){ const side=c.dodge==='L'?-1:1; const g=new THREE.Group(); g.add(new THREE.LineSegments(dance.dodgeGeo, dance.dodgeMats[side<0?0:1])); g.add(new THREE.Mesh(dance.dodgeBox, dance.dodgeFill)); g.position.set(side*1.35,1.5,-40); scene.add(g); D.tiles.push({dodge:c.dodge, tHit:c.t, mesh:g, born:c.t-DLEAD}); continue; }
+    const d=DPAD()[c.pad]; const m=d.hand? new THREE.Mesh(dance.handGeo, d.fist?dance.fistMats[c.pad%2]:dance.handMats[c.pad%2]) : new THREE.Mesh(dance.tileGeo, dance.footMats[c.pad%2]); m.position.set(d.x,d.hand?d.y:0.06,-40); scene.add(m); D.tiles.push({pad:c.pad, tHit:c.t, mesh:m, born:c.t-DLEAD}); }
   // vuruşa göre neon nabzı
   const beatLen=SNG.song?60/SNG.song.bpm:(ownSong?60/ownSong.bpm:0.5); const ph=(t%beatLen)/beatLen; dance.G.children.forEach(()=>{});
   for(const tile of D.tiles){
     tile.mesh.position.z = -(tile.tHit-t)*DTRAVEL + 0.2;
     if(tile.done) continue;
+    if(tile.dodge){
+      if(t>=tile.tHit){ tile.done=true;
+        const ok = S.keyboard || danceLeanOK(tile.dodge);
+        usePlayer(0);
+        if(ok){ addScoreQuiet(5,'dodge',true); D.ratingP[0]={txt:'SÜPER KAÇIŞ', col:'#7fd8ff', t:S.t}; }
+        else { addScoreQuiet(-3,'dodge',false); D.comboP[0]=0; D.ratingP[0]={txt:'ÇARPTIN', col:'#ff6a5a', t:S.t}; S.shake=0.3; ouch('rock'); songOnMiss(); } }
+      continue;
+    }
     const s=D.step[tile.pad];
     if(Math.abs(s-tile.tHit)<=DWIN && s>=tile.born){
       tile.done=true; tile.mesh.visible=false; const e=Math.abs(s-tile.tHit); const ow=danceOwner(tile.pad);
       D.comboP[ow]++; D.combo=D.comboP[0]; D.best=Math.max(D.best,D.comboP[ow]);
       const great=e<0.13; const pts=(great?10:5)+Math.min(10,Math.floor(D.comboP[ow]/5));
-      usePlayer(ow); addScoreQuiet(pts,'step',true); usePlayer(0); D.ratingP[ow]={txt:great?'HARİKA':'İYİ', col:great?'#7dff8a':'#ffd34d', t:S.t};
+      usePlayer(ow); addScoreQuiet(pts,'step',true); usePlayer(0); D.ratingP[ow]={txt:great?(isNeon()?'MÜKEMMEL':'HARİKA'):'İYİ', col:great?'#7dff8a':'#ffd34d', t:S.t};
+      if(isNeon() && D.comboP[ow]>0 && D.comboP[ow]%10===0){ const BN=[['İNANILMAZ!','#ff3fd2'],['TEBRİKLER!','#19e6c8'],['MUHTEŞEM!','#ff8a1c'],['SÜPERSİN!','#3fb8ff']]; const b=BN[Math.floor(Math.random()*BN.length)]; D.banner={txt:b[0], col:b[1], t:S.t, ow}; }
       danceBurst(tile.pad,true); D.step[tile.pad]=-99; songOnHit(tile);
     } else if(t>tile.tHit+DWIN){
       tile.done=true; const ow=danceOwner(tile.pad); D.comboP[ow]=0; D.combo=D.comboP[0]; usePlayer(ow); addScoreQuiet(-3,'step',false); usePlayer(0); D.ratingP[ow]={txt:'KAÇTI', col:'#ff6a5a', t:S.t}; danceBurst(tile.pad,false); songOnMiss();
@@ -862,15 +898,39 @@ function danceUpdate(dt){
   if(t>songEnd()+1.5){ songStop(); endGame(); }
 }
 function addScoreQuiet(n,key,ok){ S.score=Math.max(0,S.score+n); if(n>0) S.stats.plus+=n; else S.stats.minus+=n; if(key){ if(ok) S.stats[key].ok++; else S.stats[key].miss++; } if(n<0){ S.hitFlash=0.25; } }
+function drawNeonExtras(fs){
+  if(D.banner && S.t-D.banner.t<1.6){ const b=D.banner, k=(S.t-b.t)/1.6, a=k<0.8?1:1-(k-0.8)/0.2;
+    ctx.save(); ctx.globalAlpha=a; ctx.translate(W-150,H*0.66); ctx.rotate(-0.08);
+    ctx.font=`900 ${fs*0.8}px "Segoe UI",system-ui,sans-serif`; const tw=ctx.measureText(b.txt).width+30;
+    ctx.fillStyle='rgba(10,10,20,.75)'; ctx.strokeStyle=b.col; ctx.lineWidth=4; roundRect(-tw/2,-fs*0.6,tw,fs*1.2,8); ctx.fill(); ctx.stroke();
+    text(b.txt,0,0,fs*0.8,b.col); ctx.restore(); }
+  const dz=D.tiles.find(x=>x.dodge && !x.done && x.tHit-songTime()<1.3);
+  if(dz){ const pulse=1+0.06*Math.sin(S.t*12); text(dz.dodge==='L'?'SAĞA EĞİL!':'SOLA EĞİL!', W/2, H*0.22, fs*1.4*pulse, '#ffd34d'); drawArrow(dz.dodge==='L'?'right':'left', W/2, H*0.32, fs*1.1); }
+  if(players.length<2){ const pw=Math.min(W*0.13,H*0.26), ph=pw*1.9, px=18, py=H*0.24;
+    const g=ctx.createLinearGradient(px,py,px+pw,py+ph); g.addColorStop(0,'#ff1f4f'); g.addColorStop(0.55,'#3a0a40'); g.addColorStop(1,'#1f3cff');
+    ctx.fillStyle=g; ctx.fillRect(px,py,pw,ph); ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=2; ctx.strokeRect(px,py,pw,ph);
+    ctx.save(); ctx.beginPath(); ctx.rect(px,py,pw,ph); ctx.clip();
+    const L=latestLm;
+    if(L && !S.keyboard){ let minY=1,maxY=0,cx=0,n=0; for(const i of [0,11,12,23,24,27,28]){ const p=L[i]; if((p.visibility??1)>.3){ minY=Math.min(minY,p.y); maxY=Math.max(maxY,p.y); cx+=1-p.x; n++; } }
+      cx=n?cx/n:0.5; const sc=(ph*0.82)/Math.max(0.2,(maxY-minY)+0.08); const X=x=>px+pw/2+((1-x)-cx)*sc, Y=y=>py+ph*0.06+(y-minY+0.06)*sc;
+      ctx.strokeStyle='#050505'; ctx.fillStyle='#050505'; ctx.lineCap='round';
+      const seg=(a,b,w)=>{ const p=L[a],q=L[b]; if((p.visibility??1)<.3||(q.visibility??1)<.3) return; ctx.lineWidth=w*sc; ctx.beginPath(); ctx.moveTo(X(p.x),Y(p.y)); ctx.lineTo(X(q.x),Y(q.y)); ctx.stroke(); };
+      ctx.beginPath(); ctx.moveTo(X(L[11].x),Y(L[11].y)); ctx.lineTo(X(L[12].x),Y(L[12].y)); ctx.lineTo(X(L[24].x),Y(L[24].y)); ctx.lineTo(X(L[23].x),Y(L[23].y)); ctx.closePath(); ctx.fill();
+      [[11,13,.05],[13,15,.04],[12,14,.05],[14,16,.04],[23,25,.065],[25,27,.05],[24,26,.065],[26,28,.05],[11,12,.06],[23,24,.07]].forEach(([a,b,w])=>seg(a,b,w));
+      const nz=L[0]; ctx.beginPath(); ctx.arc(X(nz.x),Y(nz.y),0.055*sc,0,Math.PI*2); ctx.fill();
+    } else { drawPoseFigure(px+pw/2, py+ph*0.94, ph*0.85, kb.pose||'none', '#050505'); }
+    ctx.restore(); }
+}
 function drawDanceHUD(fs){
   const two=players.length===2;
+  if(isNeon()) drawNeonExtras(fs);
   for(let i=0;i<(two?2:1);i++){
-    const cx = two ? (i===0?110:W-110) : W-70, cy=H*0.42;
+    const cx = two ? (i===0?120:W-120) : W-130, cy=H*0.42;
     text(String(D.comboP[i]), cx, cy, fs*1.9, '#ffffff'); text('KOMBO', cx, cy+fs*1.2, fs*0.45, '#d7d0ff');
     const r=D.ratingP[i]; if(r && S.t-r.t<0.8){ const k=(S.t-r.t)/0.8; ctx.globalAlpha=1-k; text(r.txt, cx, H*0.55, fs*0.9*(1+0.2*(1-k)), r.col); ctx.globalAlpha=1; }
   }
   const hint = two ? 'Soldaki iki sıra 1. oyuncunun, sağdaki iki sıra 2. oyuncunun ayakları'
-    : (S.keyboard ? (IS_TOUCH ? 'Alt yarı: ayaklar · üst yarı: eller' : '← → ayaklar · Q E eller') : 'Ayağını kaldır / elini kaldır · doğru yaptıkça şarkı çalar');
+    : (S.keyboard ? (IS_TOUCH ? 'Alt yarı: ayaklar · üst yarı: '+(isNeon()?'yumruklar':'eller') : '← → ayaklar · Q E '+(isNeon()?'yumruklar':'eller')) : (isNeon()?'Ayağını kaldır · yumruk at · kutudan kaç':'Ayağını kaldır / elini kaldır · doğru yaptıkça şarkı çalar'));
   text(hint, W/2, H-24, fs*0.45, '#d7d0ff', 'center', 600);
 }
 
@@ -879,7 +939,8 @@ const THEMES=[
   {id:'real', name:'Gerçekçi Orman', build:()=>buildReal(), col:'#2f5a2a', heavy:true},
   {id:'snow', name:'Karlı Dağ', build:buildSnow, col:'#9fd8f2'},
   {id:'beach', name:'Tropik Ada', build:buildBeach, col:'#2fb3d6'},
-  {id:'dance', name:'Dans', build:buildDance, col:'#ff2f78'},
+  {id:'dance', name:'Dans', build:()=>buildDance('dance'), col:'#ff2f78'},
+  {id:'neon', name:'Neon Dans', build:()=>buildDance('neon'), col:'#3d6bff'},
 ];
 const builtThemes={}; let TH=null;
 let themeId='cartoon'; try{ const v=localStorage.getItem('ormanKosusuSahne'); if(THEMES.some(t=>t.id===v)) themeId=v; }catch(e){}
@@ -1448,6 +1509,7 @@ function updateCutout(m){ const p=players[PI]; if(p) p.cut.updateCutout(m); }
 function updateCutoutRGBA(a,w,h){ const p=players[PI]; if(p) p.cut.updateCutoutRGBA(a,w,h); }
 function useBackView(){ return players.length>0 && players.every(p=>p.cut.useBackView()); }
 function updatePlayerView(dt){
+  if(isNeon() && players.length<2){ players.forEach(p=>{ p.cut.mesh.visible=false; p.cut.blob.visible=false; }); kidPool.forEach(k=>k.root.visible=false); return; }
   forEachPlayer(p=>{ let real=false; if(useReal()) real=p.cut.updatePlayerView(dt); else { p.cut.mesh.visible=false; p.cut.blob.visible=false; }
     const k=kidPool[p.i]; if(k) k.root.visible = !real && S.mode!=='calib' && S.mode!=='turn'; });
 }
@@ -1484,7 +1546,7 @@ const S = { mode:'menu', keyboard:false, t:0, score:0, level:1, playTime:0, spee
 function newStats(){ return {
   run:{label:'Yerinde koşu', ok:0, miss:0}, jump:{label:'Zıplama', ok:0, miss:0}, duck:{label:'Eğilme', ok:0, miss:0},
   lane:{label:'Sağa - sola kayma', ok:0, miss:0}, pose:{label:'Poz verme', ok:0, miss:0}, hand:{label:'Elle altın toplama', ok:0, miss:0},
-  coin:{label:'Yoldaki altınlar', ok:0, miss:0}, step:{label:'Dans adımı', ok:0, miss:0}, plus:0, minus:0 }; }
+  coin:{label:'Yoldaki altınlar', ok:0, miss:0}, step:{label:'Dans adımı', ok:0, miss:0}, dodge:{label:'Kutudan kaçış', ok:0, miss:0}, plus:0, minus:0 }; }
 
 function addScore(n, key, ok, txt, x, y){
   S.score = Math.max(0, S.score + n);
@@ -1868,7 +1930,7 @@ function drawSkeleton(c,x,y,w,h,lm,col){
   const n=lm[0]; if((n.visibility??1)>.4){ c.fillStyle=col; c.beginPath(); c.arc(x+(1-n.x)*w,y+n.y*h,Math.max(3,w*0.012),0,Math.PI*2); c.fill(); }
 }
 function drawCamPreview(){
-  if(S.keyboard || !(S.mode==='play'||S.mode==='paused'||S.mode==='count')){ camCv.classList.add('hidden'); return; }
+  if(S.keyboard || (isNeon() && players.length<2) || !(S.mode==='play'||S.mode==='paused'||S.mode==='count')){ camCv.classList.add('hidden'); return; }
   camCv.classList.remove('hidden'); camCv.classList.toggle('big', isDance() && players.length<2); cctx.fillStyle='#000'; cctx.fillRect(0,0,320,180);
   const ar=video.videoWidth?video.videoWidth/video.videoHeight:16/9; let w=320,h=320/ar; if(h>180){ h=180; w=180*ar; } const x=(320-w)/2, y=(180-h)/2;
   drawVideoMirrored(cctx,x,y,w,h); latestLms.forEach((L,k)=>drawSkeleton(cctx,x,y,w,h,L,k?'#7fd8ff':'#7dff8a'));
@@ -2001,7 +2063,7 @@ function endGame(){
   saveP(); kayit('oyun bitti', players.map(p=>p.score).join(' - '));
   if(S.score>best){ best=S.score; try{ localStorage.setItem('ormanKosusuBest',best); }catch(e){} }
   saveP();
-  const keys=isDance()?['step']:['run','jump','duck','lane','pose','hand','coin'];
+  const keys=isNeon()?['step','dodge']:isDance()?['step']:['run','jump','duck','lane','pose','hand','coin'];
   if(players.length===2){
     const [a,b]=players;
     $('bigScore').textContent=a.score+'  -  '+b.score;
@@ -2046,11 +2108,13 @@ document.querySelectorAll('.scn').forEach(b=>b.onclick=async ()=>{ audioInit(); 
 function setSong(id){ songChoice=id; try{ localStorage.setItem('ormanKosusuSarki',id); }catch(e){} document.querySelectorAll('.sng').forEach(b=>b.classList.toggle('sel', b.dataset.sng===id)); }
 document.querySelectorAll('.sng').forEach(b=>b.onclick=()=>{ audioInit(); if(b.dataset.sng==='own'){ $('songFile').click(); return; } setSong(b.dataset.sng); });
 $('songFile').onchange=async (e)=>{ const f=e.target.files[0]; if(!f) return; show('loading'); $('loadMsg').textContent='Şarkının ritmi bulunuyor...';
-  try{ ownSong=await analyzeSong(f); setSong('own'); $('btnOwn').textContent='Kendi şarkım: '+ownSong.name.slice(0,22)+' ('+ownSong.bpm+' BPM)'; }
+  try{ const ab=await f.arrayBuffer(); ownSong=await analyzeSong(null, ab, f.name); idbPut('sarki',{name:f.name, data:ab}); setSong('own'); $('btnOwn').textContent='Kendi şarkım: '+ownSong.name.slice(0,22)+' ('+ownSong.bpm+' BPM)'; }
   catch(err){ console.warn(err); $('menuErr').textContent='Bu müzik dosyası açılamadı. MP3 ya da M4A bir dosya deneyin.'; }
   show('menu'); e.target.value=''; };
-if(songChoice==='own') songChoice='neon';
+const wantOwn = songChoice==='own'; if(wantOwn) songChoice='neon';
 setSong(songChoice);
+// cihazda kayıtlı kendi şarkını hatırla
+idbGet('sarki').then(async v=>{ if(!v) return; try{ ownSong=await analyzeSong(null, v.data, v.name); $('btnOwn').textContent='Kendi şarkım: '+ownSong.name.slice(0,22)+' ('+ownSong.bpm+' BPM)'; if(wantOwn) setSong('own'); }catch(e){ console.warn(e); } });
 function updSongRow(){ $('songRow').classList.toggle('hidden', !isDance());  }
 await setTheme(themeId); updSongRow();
 kayit('açılış');
