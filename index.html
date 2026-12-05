@@ -668,9 +668,9 @@ function easyChart(ch){
 }
 // tek oyuncu: 0 sol ayak, 1 sağ ayak (altta) · 2 sol el, 3 sağ el (üstte)
 // iki oyuncu: 0-1 birinci oyuncunun ayakları, 2-3 ikinci oyuncunun ayakları (hepsi altta)
-const DL1=[{x:-0.85,y:0.02,hand:false},{x:0.85,y:0.02,hand:false},{x:-1.75,y:2.05,hand:true},{x:1.75,y:2.05,hand:true}];
+const DL1=[{x:-0.85,y:0.02,hand:false},{x:0.85,y:0.02,hand:false},{x:-0.85,y:1.95,hand:true},{x:0.85,y:1.95,hand:true}];
 const DL2=[{x:-1.8,y:0.02,hand:false},{x:-0.6,y:0.02,hand:false},{x:0.6,y:0.02,hand:false},{x:1.8,y:0.02,hand:false}];
-const DLN=[{x:-0.6,y:0.02,hand:false},{x:0.6,y:0.02,hand:false},{x:-0.55,y:1.75,hand:true,fist:true},{x:0.55,y:1.75,hand:true,fist:true}];
+const DLN=[{x:-0.6,y:0.02,hand:false},{x:0.6,y:0.02,hand:false},{x:-0.6,y:1.95,hand:true,fist:true},{x:0.6,y:1.95,hand:true,fist:true}];
 function DPAD(){ return (players.length===2) ? DL2 : (isNeon()?DLN:DL1); }
 function danceLeanOK(side){ const c=body.cur, B=body.base; if(!c||!B) return true; const dx=(c.hipX-B.hipX)/Math.max(0.03,B.shW); return side==='L' ? dx>0.4 : dx<-0.4; }
 function danceOwner(pad){ return players.length===2 ? (pad<2?0:1) : 0; }
