@@ -702,9 +702,12 @@ async function buildDance(variant){
     const g=new THREE.Group();
     const fill=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.0), new THREE.MeshBasicMaterial({color:i%2===0?0x19e6c8:0xff3fd2, transparent:true, opacity:0.0, side:THREE.DoubleSide})); g.add(fill);
     const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.1,1.0)), new THREE.LineBasicMaterial({color:0xffffff})); g.add(edge);
-    G.add(g); pads.push({g,fill});
+    // el için yuvarlak hedef
+    const cfill=new THREE.Mesh(new THREE.CircleGeometry(0.48,40), fill.material); g.add(cfill);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(0.46,0.52,48), new THREE.MeshBasicMaterial({color:0xffffff, side:THREE.DoubleSide})); g.add(ring);
+    G.add(g); pads.push({g,fill,edge,cfill,ring});
   }
-  function layoutPads(){ const L=DPAD(); pads.forEach((p,i)=>{ const d=L[i]; p.g.position.set(d.x,d.y,0.2); p.g.rotation.set(d.hand?0:-Math.PI/2,0,0); p.g.visible=!d.fist; }); deco.forEach(g=>g.visible=NEON && players.length<2); }
+  function layoutPads(){ const L=DPAD(); pads.forEach((p,i)=>{ const d=L[i]; p.g.position.set(d.x,d.y,0.2); p.g.rotation.set(d.hand?0:-Math.PI/2,0,0); p.g.visible=!d.fist; p.fill.visible=p.edge.visible=!d.hand; p.cfill.visible=p.ring.visible=!!d.hand; }); deco.forEach(g=>g.visible=NEON && players.length<2); }
   const deco=[-1.8,1.8].map(x=>{ const g=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1.1,1.0)), new THREE.LineBasicMaterial({color:0xffffff})); g.rotation.x=-Math.PI/2; g.position.set(x,0.02,0.2); G.add(g); g.visible=false; return g; });
   // ayak simgeli kare dokuları
   const footTex=(col)=>cTex(128,128,(g,w,h)=>{ g.fillStyle=col; g.fillRect(0,0,w,h); g.fillStyle='rgba(0,0,0,.35)';
@@ -722,7 +725,7 @@ async function buildDance(variant){
   const dodgeFill=new THREE.MeshBasicMaterial({color:0xff3fd2, transparent:true, opacity:0.12, side:THREE.DoubleSide, depthWrite:false});
 
   const handMats=[new THREE.MeshBasicMaterial({map:handTex('#19e6c8',false), side:THREE.DoubleSide}), new THREE.MeshBasicMaterial({map:handTex('#ff3fd2',true), side:THREE.DoubleSide})];
-  const tileGeo=new THREE.BoxGeometry(0.95,0.07,BAND), handGeo=new THREE.BoxGeometry(0.75,0.45,BAND);
+  const tileGeo=new THREE.BoxGeometry(0.95,0.07,BAND), handGeo=new THREE.CylinderGeometry(0.3,0.3,BAND,28).rotateX(Math.PI/2);
   const bandMats=[0x19e6c8,0xff3fd2].map(c=>new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:0.88}));
   const ringGeo=new THREE.RingGeometry(0.35,0.5,28);
   SC_PARENT=null;
