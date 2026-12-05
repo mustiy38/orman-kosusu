@@ -1326,7 +1326,7 @@ function animateKidOne(dt){
   if(K.faded!==isDance()){ K.faded=isDance(); K.root.traverse(o=>{ if(o.material){ o.material.transparent=K.faded; o.material.opacity=K.faded?0.78:1; o.material.needsUpdate=true; } }); }
   K.root.position.y=lerp(K.root.position.y,g.rootY,Math.min(1,dt*20));
   K.root.rotation.z=lerp(K.root.rotation.z,-vx*0.25,k);
-  K.root.rotation.y=isDance()?Math.PI:0;
+  K.root.rotation.y=0;
   K.root.visible = S.mode!=='calib';
 }
 
@@ -1426,14 +1426,14 @@ let backIdx=-1, backPhase=0;
 function useBackView(){ return backFrames.length>=6; }
 function showBackFrame(i){ if(i===backIdx) return; backIdx=i; backX.clearRect(0,0,backC.width,backC.height); backX.drawImage(backFrames[i],0,0); backTex.needsUpdate=true; }
 function updatePlayerView(dt){
-  const live = (useBackView() && !isDance()) || (now()-lastValid<1.2);
+  const live = useBackView() || (now()-lastValid<1.2);
   const real = !S.keyboard && cutReady && live && (S.mode==='play'||S.mode==='paused'||S.mode==='count');
   cutMesh.visible=real; blob.visible=real;
   if(real){
-    const back=useBackView() && !isDance();
+    const back=useBackView();
     if(back){
       if(cutMat.map!==backTex){ cutMat.map=backTex; cutMat.needsUpdate=true; cutMesh.customDepthMaterial=backDepth; }
-      const running=S.mode==='play' && body.run>0.2;
+      const running=S.mode==='play' && (body.run>0.2 || (isDance() && S.t-((D.lastStepP||[])[PI]??-9)<0.5));
       if(running) backPhase+=dt*(4+body.run*8);
       showBackFrame(running ? Math.floor(backPhase)%backFrames.length : 0);
       let jy=0; if(S.t<body.jumpUntil){ const k=1-(body.jumpUntil-S.t)/0.85; jy=Math.sin(Math.PI*clamp(k,0,1))*0.8; }
