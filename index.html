@@ -89,7 +89,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero np" data-np="1"><svg viewBox="0 0 40 40" width="34" height="34"><circle cx="20" cy="11" r="7" fill="#134A40"/><path d="M8 38c0-9 5-15 12-15s12 6 12 15z" fill="#134A40"/></svg>Tek oyuncu</button>
     <button class="hero np" data-np="2"><svg viewBox="0 0 56 40" width="46" height="34"><circle cx="17" cy="11" r="7" fill="#134A40"/><path d="M5 38c0-9 5-15 12-15s12 6 12 15z" fill="#134A40"/><circle cx="39" cy="11" r="7" fill="#2e74d8"/><path d="M27 38c0-9 5-15 12-15s12 6 12 15z" fill="#2e74d8"/></svg>İki oyuncu</button>
   </div>
-  <div id="heroRow"><span>Kamerasız denemede oyuncu:</span>
+  <div id="heroRow"><span>3D oyuncu:</span>
     <button class="hero" data-hero="girl"><svg viewBox="0 0 60 70" width="54" height="63"><circle cx="30" cy="20" r="12" fill="#eab995"/><path d="M17 20a13 13 0 0 1 26 0c0-4-4-12-13-12s-13 8-13 12z" fill="#6b3a1c"/><path d="M41 18c6 2 7 12 3 17" stroke="#6b3a1c" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="25" cy="21" r="1.6" fill="#1b120c"/><circle cx="35" cy="21" r="1.6" fill="#1b120c"/><path d="M18 62l4-26h16l4 26z" fill="#e0559a"/><path d="M16 62h28l-4-10H20z" fill="#6a3fa0"/></svg>Kız</button>
     <button class="hero" data-hero="boy"><svg viewBox="0 0 60 70" width="54" height="63"><circle cx="30" cy="20" r="12" fill="#eab995"/><path d="M17 19a13 13 0 0 1 26 0c-3-3-8-4-13-4s-10 1-13 4z" fill="#2a1a0f"/><circle cx="25" cy="21" r="1.6" fill="#1b120c"/><circle cx="35" cy="21" r="1.6" fill="#1b120c"/><rect x="19" y="35" width="22" height="18" rx="5" fill="#2e74d8"/><rect x="19" y="44" width="22" height="4" fill="#f2c230"/><rect x="20" y="53" width="20" height="9" rx="2" fill="#3d4a57"/></svg>Erkek</button>
   </div>
@@ -928,10 +928,11 @@ function buildKid(kind){
   return {root,hips,spine,head,tail,shL:L.sh,elL:L.el,shR:R.sh,elR:R.el,hipL:LL.hp,knL:LL.kn,hipR:RL.hp,knR:RL.kn,phase:0};
 }
 let kid=null;
+function addKidRing(k){ const r=new THREE.Mesh(new THREE.RingGeometry(0.42,0.52,32), new THREE.MeshBasicMaterial({color:0xffd34d, transparent:true, opacity:0.85, depthWrite:false, fog:false})); r.rotation.x=-Math.PI/2; r.position.y=0.03; k.root.add(r); }
 function setHero(kind){
   heroKind=kind; try{ localStorage.setItem(HERO_KEY,kind); }catch(e){}
   if(kid) scene.remove(kid.root);
-  kid=buildKid(kind); scene.add(kid.root);
+  kid=buildKid(kind); addKidRing(kid); scene.add(kid.root);
   document.querySelectorAll('.hero[data-hero]').forEach(b=>b.classList.toggle('sel', b.dataset.hero===kind));
 }
 const lerp=(a,b,k)=>a+(b-a)*k;
@@ -1015,12 +1016,14 @@ function qualityMonitor(dt){
 }
 
 // ================== GERÇEK OYUNCU (kameradaki çocuk) ==================
-const PH=1.5;
+const PH=1.7;
+const chkC=document.createElement('canvas'); chkC.width=24; chkC.height=30; const chkX=chkC.getContext('2d',{willReadFrequently:true});
+function coverage(c){ chkX.clearRect(0,0,24,30); chkX.drawImage(c,0,0,24,30); const d=chkX.getImageData(0,0,24,30).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]>120) n++; return n/(24*30); }
 function makeCut(){
 const segC=document.createElement('canvas'), segX=segC.getContext('2d');
 const cutC=document.createElement('canvas'); cutC.width=IS_MOBILE?300:420; cutC.height=Math.round(cutC.width*1.25);
 const cutX=cutC.getContext('2d');
-let segImg=null, cutReady=false;
+let segImg=null, cutReady=false, lastValid=-99;
 const cutTex=new THREE.CanvasTexture(cutC); cutTex.colorSpace=THREE.SRGBColorSpace;
 const PW=PH*cutC.width/cutC.height;
 const cutMat=new THREE.MeshBasicMaterial({map:cutTex, transparent:true, alphaTest:0.04, side:THREE.DoubleSide, toneMapped:false, fog:false});
@@ -1032,6 +1035,7 @@ const blobTexC=document.createElement('canvas'); blobTexC.width=blobTexC.height=
 { const g=blobTexC.getContext('2d'); const r=g.createRadialGradient(64,64,4,64,64,62); r.addColorStop(0,'rgba(0,0,0,.55)'); r.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=r; g.fillRect(0,0,128,128); }
 const blob=new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.55), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(blobTexC), transparent:true, depthWrite:false}));
 blob.rotation.x=-Math.PI/2; blob.position.y=0.02; blob.visible=false; scene.add(blob);
+const ring=new THREE.Mesh(new THREE.RingGeometry(0.42,0.52,32), new THREE.MeshBasicMaterial({color:0xffd34d, transparent:true, opacity:0.85, depthWrite:false, fog:false})); ring.rotation.x=-Math.PI/2; ring.position.y=0.03; blob.add(ring); ring.rotation.x=0; ring.scale.set(1.2,2.4,1);
 function updateCutout(mask){
   const B=body.base; if(!B || !body.cur) return;
   const w=mask.width, h=mask.height;
@@ -1061,7 +1065,9 @@ function drawCut(w,h){
   cutX.globalCompositeOperation='destination-in';
   cutX.drawImage(segC, sx*w/vw, sy*h/vh, cw*w/vw, ch*h/vh, 0,0,cutC.width,cutC.height);
   cutX.setTransform(1,0,0,1,0,0); cutX.globalCompositeOperation='source-over';
-  cutTex.needsUpdate=true; cutReady=true;
+  const cov=coverage(cutC); const valid = cov>0.04 && cov<0.85;
+  if(!valid) return;
+  cutTex.needsUpdate=true; cutReady=true; lastValid=now();
   if(!mirror){ const t=now(); if(t-(S.turn.lastCap||0)>=0.09 && backFrames.length<40){ S.turn.lastCap=t; createImageBitmap(cutC).then(b=>{ backFrames.push(b); }).catch(()=>{}); } }
 }
 // oyuncunun arkadan görüntüsü (başlangıçta çocuk arkasını dönüp yerinde koşarken kaydedilir)
@@ -1073,7 +1079,8 @@ let backIdx=-1, backPhase=0;
 function useBackView(){ return backFrames.length>=6; }
 function showBackFrame(i){ if(i===backIdx) return; backIdx=i; backX.clearRect(0,0,backC.width,backC.height); backX.drawImage(backFrames[i],0,0); backTex.needsUpdate=true; }
 function updatePlayerView(dt){
-  const real = !S.keyboard && cutReady && (S.mode==='play'||S.mode==='paused'||S.mode==='count');
+  const live = useBackView() || (now()-lastValid<1.2);
+  const real = !S.keyboard && cutReady && live && (S.mode==='play'||S.mode==='paused'||S.mode==='count');
   cutMesh.visible=real; blob.visible=real;
   if(real){
     const back=useBackView();
@@ -1153,7 +1160,7 @@ function updateCutoutRGBA(a,w,h){ const p=players[PI]; if(p) p.cut.updateCutoutR
 function useBackView(){ return players.length>0 && players.every(p=>p.cut.useBackView()); }
 function updatePlayerView(dt){
   let any=false; forEachPlayer(p=>{ if(p.cut.updatePlayerView(dt)) any=true; });
-  if(kid) kid.root.visible = !any && S.mode!=='calib' && S.mode!=='turn' && players.length<2;
+  if(kid) kid.root.visible = !any && S.mode!=='calib' && S.mode!=='turn';
 }
 let latestLms=[];
 function hipXOf(L){ return 1-((L[23].x+L[24].x)/2); }
