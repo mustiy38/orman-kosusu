@@ -122,7 +122,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero" data-hero="boy"><svg viewBox="0 0 60 70" width="54" height="63"><circle cx="30" cy="20" r="12" fill="#eab995"/><path d="M17 19a13 13 0 0 1 26 0c-3-3-8-4-13-4s-10 1-13 4z" fill="#2a1a0f"/><circle cx="25" cy="21" r="1.6" fill="#1b120c"/><circle cx="35" cy="21" r="1.6" fill="#1b120c"/><rect x="19" y="35" width="22" height="18" rx="5" fill="#2e74d8"/><rect x="19" y="44" width="22" height="4" fill="#f2c230"/><rect x="20" y="53" width="20" height="9" rx="2" fill="#3d4a57"/></svg>Erkek</button>
   </div>
   </div>
-  <p class="note" id="genNote">Dansta kare gelince o ayağını ya da elini kaldır, doğru yaptıkça şarkı çalar; iki oyuncuda herkes kendi iki sırasını ayaklarıyla oynar. İki oyuncuda aynı kameranın karşısında yan yana durulur; her oyuncunun kendi şeridi ve puanı olur. Doğru hareket puan kazandırır, yapılmayan hareket puan düşürür. Bir tur 3 dakika sürer. Müziği M tuşuyla açıp kapatabilirsin.<br>Kameradan 2-3 adım uzakta dur, etrafında çarpabileceğin eşya olmasın.</p>
+  <p class="note" id="genNote">Dansta kare gelince o tarafa (sağa ya da sola) bir adım kay, el karesi gelince elini kaldır; doğru yaptıkça şarkı çalar. İki oyuncuda herkes kendi iki sırasını sağa-sola kayarak oynar. İki oyuncuda aynı kameranın karşısında yan yana durulur; her oyuncunun kendi şeridi ve puanı olur. Doğru hareket puan kazandırır, yapılmayan hareket puan düşürür. Bir tur 3 dakika sürer. Müziği M tuşuyla açıp kapatabilirsin.<br>Kameradan 2-3 adım uzakta dur, etrafında çarpabileceğin eşya olmasın.</p>
   <p class="note" id="menuTip"></p>
   <p class="note" id="loadLine">Orman yükleniyor...</p>
   <div>
@@ -1864,7 +1864,15 @@ hud.addEventListener('mouseleave', ()=>{ mouse=null; });
 // ================== TELEFON DESTEĞİ ==================
 let wakeLock = null;
 async function keepAwake(){ try{ if('wakeLock' in navigator){ wakeLock = await navigator.wakeLock.request('screen'); } }catch(e){} }
-document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && S.mode!=='menu') keepAwake(); });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && S.mode!=='menu') keepAwake();
+  // sekme / uygulama arka plana geçince oyunu ve şarkıyı durdur; geri gelince kendiliğinden devam eder
+  if(document.hidden && S.mode==='play'){ S.mode='paused'; S.manualPause=false; S.seenSince=0; if(isDance() && AC && AC.state==='running' && SNG.playing) AC.suspend(); } });
+// oyun durduğu sürece (duraklama, dikey ekran, arka plan) süreye bağlı her şey bekler
+function shiftTimes(g){
+  if(!(g>0)) return; saveP();
+  for(const w of WALLS.list){ w.tArr+=g; if(w.tEnd) w.tEnd+=g; } WALLS.next+=g;
+  players.forEach(p=>(p.handCoins||[]).forEach(h=>{ h.born+=g; }));
+}
 async function goFullscreen(){
   try{ if(!document.fullscreenElement){ const el=document.documentElement; await (el.requestFullscreen ? el.requestFullscreen({navigationUI:'hide'}) : el.webkitRequestFullscreen && el.webkitRequestFullscreen()); } }catch(e){}
   if(IS_TOUCH){ try{ await screen.orientation.lock('landscape'); }catch(e){} }
@@ -1984,9 +1992,11 @@ function update(dt){
     return;
   }
   if(S.mode!=='play') return;
+  if(IS_TOUCH && H>W){ if(isDance() && AC && AC.state==='running' && SNG.playing) AC.suspend(); return; }
   if(isDance() && AC && AC.state==='suspended' && SNG.playing) AC.resume();
-  if(IS_TOUCH && H>W) return;
   if(!S.keyboard && players.some(p=>t-p.body.lastSeen>1.2)){ S.mode='paused'; S.manualPause=false; S.seenSince=0; say(players.length>1?'Sizi göremiyorum':'Seni göremiyorum',true); return; }
+  if(S.lastPlayT && t-S.lastPlayT>0.35) shiftTimes(t-S.lastPlayT-dt);
+  S.lastPlayT=t;
 
   if(isWall()){ moveWorld(5*dt,dt); wallUpdate(dt); S.popups=S.popups.filter(p=>t-p.t<1.4); return; }
   if(isDance()){ moveWorld(6*dt,dt); danceUpdate(dt); S.popups=S.popups.filter(p=>t-p.t<1.4); return; }
@@ -2202,7 +2212,7 @@ function drawCalib(){
   let vh=H*0.6, vw=vh*var_; if(vw>W*0.75){ vw=W*0.75; vh=vw/var_; } const vx=W/2-vw/2, vy=H*0.2;
   ctx.fillStyle='#000'; ctx.fillRect(vx,vy,vw,vh); drawVideoMirrored(ctx,vx,vy,vw,vh);
   const two=players.length===2;
-  const okP = players.map((p,i)=>{ const c=p.body.cur; return !!(c && c.kneesVis && (two ? (i===0?c.hipX<0.47:c.hipX>0.53) : (c.hipX>0.3 && c.hipX<0.7))); });
+  const okP = players.map((p,i)=>{ const c=p.body.cur; return !!(c && c.kneesVis && (!isDance() || c.anklesVis) && (two ? (i===0?c.hipX<0.47:c.hipX>0.53) : (c.hipX>0.3 && c.hipX<0.7))); });
   const ok = okP.every(Boolean);
   ctx.save(); ctx.beginPath(); ctx.rect(vx,vy,vw,vh); ctx.clip(); latestLms.forEach((L,k)=>drawSkeleton(ctx,vx,vy,vw,vh,L, okP[k]?'#7dff8a':'#ffd34d')); ctx.restore();
   ctx.setLineDash([12,10]); ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=3;
@@ -2216,6 +2226,7 @@ function drawCalib(){
     const seen=players.filter(p=>p.body.cur).length;
     if(seen<2) msg='İki oyuncu yan yana dursun, her biri bir kutunun içinde.';
     else if(!players.every(p=>p.body.cur.kneesVis)) msg='Biraz geri gidin. Dizleriniz de görünmeli.';
+    else if(isDance() && !players.every(p=>p.body.cur.anklesVis)) msg='Biraz geri gidin. Ayaklarınız da görünmeli.';
     else if(!ok) msg='Her oyuncu kendi kutusunun ortasına geçsin.';
     else msg='Harika! Kıpırdamadan durun...';
     text('1. Oyuncu',vx+vw*0.26,vy+vh+fs*1.3,fs*0.7,'#ffd34d'); text('2. Oyuncu',vx+vw*0.74,vy+vh+fs*1.3,fs*0.7,'#7fd8ff');
@@ -2234,7 +2245,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r11";
+const SURUM="r12";
 function cihazId(){let id=null;try{id=localStorage.getItem("ok-cihaz");}catch(e){}
   if(!id){const h="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";id="";for(let i=0;i<6;i++)id+=h[Math.floor(Math.random()*h.length)];try{localStorage.setItem("ok-cihaz",id);}catch(e){}}
   return id;}
@@ -2302,7 +2313,7 @@ async function kayit(olay, puan){
 function show(id){ ['menu','loading','over'].forEach(x=>$(x).classList.toggle('hidden', x!==id)); }
 function startCalib(){ show(null); resetGame(); players.forEach(p=>{ p.body.base=null; p.body.cur=null; }); S.mode='calib'; S.calibOkSince=0; say('Kameranın karşısına geç',true); }
 function startTurn(){ S.mode='turn'; S.turn={phase:'wait', start:now(), backSince:0, frontSince:0, lastCap:0}; say('Şimdi arkanı dön',true); }
-function startCountdown(){ if(isDance()) danceReset(); if(isWall()) wallReset(); show(null); S.mode='count'; S.countStart=now(); S.lastCount=-1; players.forEach(p=>p.body.jumpUntil=0); }
+function startCountdown(){ if(isDance()) danceReset(); if(isWall()) wallReset(); show(null); S.mode='count'; S.countStart=now(); S.lastCount=-1; S.lastPlayT=0; players.forEach(p=>p.body.jumpUntil=0); }
 function endGame(){
   S.mode='over'; songStop();
   saveP(); kayit('oyun bitti', players.map(p=>p.score).join(' - '));
