@@ -93,7 +93,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero scn" data-scn="snow"><i style="background:linear-gradient(#cfe5f3,#ffffff)"></i>Karlı Dağ</button>
     <button class="hero scn" data-scn="beach"><i style="background:linear-gradient(#8fd3f7,#e8cf98)"></i>Tropik Ada</button>
     <button class="hero scn" data-scn="dance"><i style="background:linear-gradient(90deg,#ff2f78,#3d6bff)"></i>Dans</button>
-    <button class="hero scn" data-scn="neon"><i style="background:linear-gradient(135deg,#ff2f78 0 45%,#111 45% 55%,#3d6bff 55%)"></i>Neon Dans</button>
+    <button class="hero scn" data-scn="neon" style="display:none"><i style="background:linear-gradient(135deg,#ff2f78 0 45%,#111 45% 55%,#3d6bff 55%)"></i>Neon Dans</button>
     <button class="hero scn" data-scn="wall"><i style="background:radial-gradient(circle,#fff 0 8%,#ff3f7a 9% 40%,#3d6bff 41%)"></i>Poz Duvarı</button>
   </div>
   <div id="songRow" class="hidden"><span>Şarkı:</span>
@@ -1158,7 +1158,6 @@ const THEMES=[
   {id:'snow', name:'Karlı Dağ', build:buildSnow, col:'#9fd8f2'},
   {id:'beach', name:'Tropik Ada', build:buildBeach, col:'#2fb3d6'},
   {id:'dance', name:'Dans', build:()=>buildDance('dance'), col:'#ff2f78'},
-  {id:'neon', name:'Neon Dans', build:()=>buildDance('neon'), col:'#3d6bff'},
   {id:'wall', name:'Poz Duvarı', build:buildWall, col:'#ff3f7a'},
 ];
 const builtThemes={}; let TH=null;
