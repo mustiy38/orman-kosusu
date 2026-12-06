@@ -832,7 +832,7 @@ async function analyzeSong(file, rawAB, rawName){
       for(let off2=0; off2<lag; off2+=1){ let v=0; for(let p=off2;p<N;p+=lag) v+=o[Math.round(p)]||0; if(v>bb){ bb=v; bestLag=lag; bestOff=off2; } } } }
   const beats=[]; const mean=o.reduce((a,b)=>a+b,0)/N;
   for(let p=bestOff;p<N;p+=bestLag){ let i=Math.round(p), m=i; for(let d=-2;d<=2;d++){ if((o[i+d]||0)>(o[m]||0)) m=i+d; } beats.push({t:m*hs, s:(o[m]||0)/(mean*4+1e-9)}); }
-  return {name:(rawName||file.name).replace(/\.[^.]+$/,''), buffer:buf, beats, bpm:Math.round(60/(bestLag*hs))};
+  return {name:(rawName||file.name).replace(/\.[^.]+$/,''), buffer:buf, beats, bpm:Math.round(60/(bestLag*hs)), bpmX:60/(bestLag*hs)};
 }
 function ownChart(os){
   const chart=[]; let foot=0; const half=(60/os.bpm)/2; const two=players.length===2;
@@ -868,7 +868,8 @@ async function ytLoad(lv=danceLevel()){
   return new Promise(res=>{
     let done=false; const fin=(ok)=>{ if(done) return; done=true; updSongRow(); res(ok); };
     const onState=(e)=>{ const st=e.data;
-      if(YT.priming && st===1){ YT.priming=false; YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.unMute(); }
+      if(st===5 && YT.vid===L.id && !L.bpm && !L.bpmTried){ L.bpmTried=true; setTimeout(()=>ytTempo(lv), 50); }
+    if(YT.priming && st===1){ YT.priming=false; YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.unMute(); }
       if(st===1 || st===2 || st===5 || st===-1){ const d=YT.p.getDuration&&YT.p.getDuration(); if(d>0 && !YT.ready && YT.vid===L.id){ YT.dur=d; const t=(YT.p.getVideoData&&YT.p.getVideoData().title)||''; if(t){ YT.title=t; L.title=t; try{ localStorage.setItem(YT_KEY(lv),JSON.stringify(L)); }catch(e){} } YT.ready=true; fin(true); } } };
     const onErr=(e)=>{ YT.err=YT_ERR[e.data]||'Video oynatılamadı.'; YT.ready=false; fin(false); };
     if(YT.p && YT.p.cueVideoById){ YT.onState=onState; YT.onErr=onErr; YT.p.cueVideoById(L.id); }
@@ -879,9 +880,9 @@ async function ytLoad(lv=danceLevel()){
     setTimeout(()=>{ if(!done){ YT.err=YT.err||'YouTube videosu yüklenemedi.'; fin(false); } }, 15000);
   }); }
 // telefonlarda sesin açılabilmesi için oyuncunun dokunuşuyla bir kez sessiz başlat-durdur
-function ytPrime(){ if(!isDance() || !YT.ready || !YT.p) return; try{ YT.priming=true; YT.p.mute(); YT.p.playVideo(); setTimeout(()=>{ if(YT.priming){ YT.priming=false; try{ YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.unMute(); }catch(e){} } }, 1500); }catch(e){} }
+function ytPrime(){ if(isDance() && YT.links[danceLevel()]) micStart(); if(!isDance() || !YT.ready || !YT.p) return; try{ YT.priming=true; YT.p.mute(); YT.p.playVideo(); setTimeout(()=>{ if(YT.priming){ YT.priming=false; try{ YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.unMute(); }catch(e){} } }, 1500); }catch(e){} }
 function ytSong(){ if(!isDance()) return null; const lv=danceLevel(), L=YT.links[lv]; if(!L || !YT.ready || YT.vid!==L.id || YT.failed===L.id) return null;
-  const bpm=YT_BPM[lv], sp=60/bpm, dur=Math.min(YT.dur,300), beats=[];
+  const bpm=ytBpm(), sp=60/bpm, dur=Math.min(YT.dur,300), beats=[];
   for(let i=0, t=0; t<dur; i++, t=i*sp) beats.push({t, s: i%8===0?1.6 : i%4===0?1.2 : 0.8});
   return {yt:true, name:YT.title||'YouTube şarkısı', bpm, beats, buffer:{duration:dur}}; }
 // şarkı zamanı: oynatıcının saniyesine kilitli, kareler arası akıcı olsun diye sayfa saatiyle ilerler
@@ -900,12 +901,91 @@ function ytTick(){ if(!SNG.yt || !YT.p || !YT.p.getPlayerState) return;
   const nw=performance.now()/1000;
   if(want && (YT.p.getCurrentTime()||0)<0.05){ if(!YT.waitAt) YT.waitAt=nw; else if(nw-YT.waitAt>25){ YT.waitAt=0; YT.failed=YT.vid; songStop(); D.chart=[]; D.ci=0; say('YouTube şarkısı başlamadı, oyunun şarkısıyla devam',true); } }
   else if(!want) { if(YT.waitAt) YT.waitAt=nw-Math.min(nw-YT.waitAt,25); } else YT.waitAt=0; }
+
+// ---------- YouTube ritmi ----------
+// tempo: şarkının Deezer önizlemesi (30 sn) oyunun ritim bulucusuyla çözülür; bulunamazsa mikrofondan.
+// vuruşların yeri ve sık/seyrek bölümler: oyun sırasında hoparlörden gelen ses mikrofonla dinlenir.
+const YR={mic:null, an:null, spec:null, prev:null, lvl:-90, lvlMin:0, lvlMax:-200, fMean:0, lastOn:-9, onsets:[], px:0, py:0, w:0, phase:0, inten:0.5, env:new Float32Array(800), envBin:-1, micBpm:0, lastAc:0, err:false};
+function ytBpm(){ const L=YT.links[danceLevel()]; return (L&&L.bpm) || YR.micBpm || YT_BPM[danceLevel()]; }
+function yrReset(){ Object.assign(YR,{prev:null, lvl:-90, lvlMin:0, lvlMax:-200, fMean:0, lastOn:-9, onsets:[], px:0, py:0, w:0, phase:0, inten:0.5, envBin:-1, lastAc:0}); YR.env.fill(0); }
+function ytClean(t){ return (t||'').replace(/\(.*?\)|\[.*?\]|【.*?】|\{.*?\}/g,' ')
+  .replace(/\b(official|video|music|audio|lyrics?|hd|hq|4k|8k|remaster(ed)?|mv|clip|klip|visualizer|live|canlı|ft|feat)\b\.?/gi,' ')
+  .replace(/(resmi|şarkı sözleri|sözleri)/gi,' ').replace(/[|_"“”#]/g,' ').replace(/\s+/g,' ').trim(); }
+function jsonp(url){ return new Promise((res,rej)=>{ const cb='__dz'+Math.random().toString(36).slice(2), s=document.createElement('script');
+  const done=()=>{ clearTimeout(to); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } s.remove(); };
+  const to=setTimeout(()=>{ done(); rej(new Error('zaman aşımı')); },9000);
+  window[cb]=d=>{ done(); res(d); }; s.onerror=()=>{ done(); rej(new Error('ağ')); };
+  s.src=url+(url.includes('?')?'&':'?')+'output=jsonp&callback='+cb; document.head.appendChild(s); }); }
+async function ytTempo(lv){ const L=YT.links[lv]; if(!L || L.bpm) return;
+  const q=ytClean(L.title||YT.title); if(!q) return;
+  try{ const r=await jsonp('https://api.deezer.com/search?limit=8&q='+encodeURIComponent(q)); const list=((r&&r.data)||[]).filter(x=>x.preview);
+    const tr=list.find(x=>YT.dur && Math.abs(x.duration-YT.dur)<20) || list[0]; if(!tr) return;
+    const ab=await (await fetch(tr.preview)).arrayBuffer(); const a=await analyzeSong(null, ab, 'onizleme');
+    if(a && a.bpmX>60 && a.bpmX<190 && YT.links[lv]===L){ L.bpm=+a.bpmX.toFixed(2); L.dz=((tr.artist&&tr.artist.name)||'')+' - '+tr.title; try{ localStorage.setItem(YT_KEY(lv),JSON.stringify(L)); }catch(e){} updSongRow(); }
+  }catch(e){ console.warn('tempo bulunamadı', e); } }
+async function micStart(){ if(YR.mic || YR.busy) return !!YR.mic; YR.busy=true;
+  try{ audioInit(); const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+    const src=AC.createMediaStreamSource(st), an=AC.createAnalyser(); an.fftSize=1024; an.smoothingTimeConstant=0;
+    const mute=AC.createGain(); mute.gain.value=0; src.connect(an); an.connect(mute).connect(AC.destination);
+    YR.mic=st; YR.an=an; YR.spec=new Float32Array(an.frequencyBinCount); YR.err=false; return true; }
+  catch(e){ console.warn('mikrofon açılamadı', e); YR.err=true; return false; } finally{ YR.busy=false; } }
+function micStop(){ if(YR.mic){ YR.mic.getTracks().forEach(t=>t.stop()); YR.mic=null; YR.an=null; } }
+const MIC_LAT=0.03;
+function micFrame(t, dt){ if(!YR.an || !(dt>0)) return; const sp=YR.spec; YR.an.getFloatFrequencyData(sp);
+  const n=Math.min(sp.length, 220); if(!YR.prev) YR.prev=new Float32Array(n);
+  let en=0, fl=0; for(let i=1;i<n;i++){ const m=Math.pow(10,(isFinite(sp[i])?sp[i]:-140)/20); en+=m*m; const d=m-YR.prev[i]; if(d>0) fl+=d*(i<14?2.5:1); YR.prev[i]=m; }
+  const tm=t-MIC_LAT, db=10*Math.log10(en+1e-14);
+  // ses yüksekliği: kısa ortalama, yavaş değişen en düşük / en yüksek
+  YR.lvl += (db-YR.lvl)*Math.min(1, dt/1.0);
+  YR.lvlMax = Math.max(YR.lvl, YR.lvlMax - dt*0.4); YR.lvlMin = Math.min(YR.lvl, YR.lvlMin + dt*0.4);
+  // vuruş (ani ses artışı)
+  YR.fMean += (fl-YR.fMean)*Math.min(1, dt/0.6);
+  if(fl>YR.fMean*1.7 && fl>1e-5 && tm-YR.lastOn>0.11){ YR.lastOn=tm; const s=Math.min(4, fl/(YR.fMean+1e-9)); YR.onsets.push({t:tm, s});
+    const bl=60/ytBpm(), a=2*Math.PI*tm/bl; YR.px=YR.px*0.96+s*Math.cos(a); YR.py=YR.py*0.96+s*Math.sin(a); YR.w=YR.w*0.96+s;
+    YR.phase=((Math.atan2(YR.py,YR.px)/(2*Math.PI))*bl+bl)%bl; }
+  YR.onsets=YR.onsets.filter(o=>tm-o.t<3);
+  // tempo mikrofondan (Deezer'da bulunamadıysa): 50 Hz zarf, 70-170 BPM otokorelasyon
+  const b=Math.floor(tm*50); if(b!==YR.envBin){ YR.envBin=b; YR.env[((b%800)+800)%800]=0; } YR.env[((b%800)+800)%800]+=fl;
+  const L=YT.links[danceLevel()];
+  if((!L||!L.bpm) && tm>10 && tm-YR.lastAc>3){ YR.lastAc=tm; let best=0, bv=-1; const E=i=>YR.env[(((b-i)%800)+800)%800];
+    for(let bpm=70;bpm<=170;bpm+=1){ const lag=3000/bpm; let v=0; for(let i=2;i<560;i++){ v+=E(i)*E(Math.round(i+lag)); } v*=1+0.12*Math.exp(-Math.pow((bpm-118)/30,2)); if(v>bv){ bv=v; best=bpm; } }
+    // ince ayar: ±2 BPM, çeyrek adım, ağırlıksız
+    const acv=bpm=>{ const lag=3000/bpm, li=Math.floor(lag), fr=lag-li; let v=0; for(let i=2;i<560;i++){ v+=E(i)*(E(i+li)*(1-fr)+E(i+li+1)*fr); } return v; };
+    let fb=best, fv=-1; for(let bpm=best-2; bpm<=best+2; bpm+=0.25){ const v=acv(bpm); if(v>fv){ fv=v; fb=bpm; } }
+    if(fb) YR.micBpm = (YR.micBpm && Math.abs(YR.micBpm-fb)<3) ? YR.micBpm*0.5+fb*0.5 : fb; }
+  // yoğunluk: ses yüksekliği + saniyedeki vuruş sayısı
+  const rng=Math.max(14, YR.lvlMax-YR.lvlMin), iL=Math.max(0,Math.min(1,(YR.lvl-YR.lvlMin)/rng));
+  const rate=YR.onsets.length/3, iR=Math.max(0,Math.min(1,(rate-0.6)/3));
+  const quiet = YR.lvl < YR.lvlMin+4 && YR.lvlMax-YR.lvlMin>12;
+  let target = quiet ? 0 : 0.6*iL+0.4*iR;
+  if(tm<12) target=Math.min(target,0.55); // ilk saniyelerde şarkının sakin/coşkulu aralığı henüz belli değil
+  YR.inten += (target-YR.inten)*Math.min(1, dt/0.8); }
+// kareleri vuruş ızgarasına, o anki yoğunluğa göre sık ya da seyrek yerleştir
+function ytFeed(t){ const bl=60/ytBpm(), hb=bl/2, ph=YR.mic ? YR.phase : 0;
+  if(D.ytNext==null) D.ytNext=Math.max(2.5, t);
+  const horizon=t+DLEAD+0.05, two=players.length===2, lv=danceLevel();
+  while(true){
+    const k=Math.ceil((D.ytNext-ph)/hb-1e-6), tb=ph+k*hb;
+    if(tb>horizon) break; if(tb>SNG.dur-3){ D.ytNext=1e9; break; }
+    D.ytNext=tb+hb*0.5;
+    const it = YR.mic ? YR.inten : 0.5;
+    if(YR.mic && it<0.1) continue;                       // sessiz bölüm: kare yok
+    let want = it<0.35 ? 4 : it<0.62 ? 2 : it<0.85 ? 1 : 0.5; // istenen aralık (vuruş)
+    const floor = it>0.62 ? DGAP*0.7 : DGAP;
+    let step=1; while(step*hb<floor || step*hb<want*bl-1e-6) step*=2; // yarım vuruş katları: 1,2,4,8...
+    if(k%step) continue; if(tb-D.ytLast<floor-0.01) continue;
+    D.ytLast=tb;
+    const hand = !two && lv>=2 && it>0.55 && (k%(step*4)===0);
+    if(hand){ D.chart.push({t:tb, pad:2+(D.ytFoot%2)}); }
+    else if(two){ const f=D.ytFoot%2; D.chart.push({t:tb,pad:f}); D.chart.push({t:tb,pad:2+f}); }
+    else D.chart.push({t:tb, pad:D.ytFoot%2});
+    D.ytFoot++; } }
 function songStart(){
   audioInit(); musicStop();
   SNG.start=AC.currentTime+0.4; SNG.playing=true; SNG.yt=false;
   const ownSong=userSong();
   if(ownSong && ownSong.yt){
-    SNG.yt=true; YT.waitAt=0; YT.ctAt=0; SNG.src=null; SNG.filt=null; SNG.song=null; SNG.dur=ownSong.buffer.duration; D.chart=easyChart(ownChart(ownSong));
+    SNG.yt=true; YT.waitAt=0; YT.ctAt=0; SNG.src=null; SNG.filt=null; SNG.song=null; SNG.dur=ownSong.buffer.duration; D.chart=[]; D.ytNext=null; D.ytLast=-9; D.ytFoot=0; yrReset(); micStart();
     try{ YT.priming=false; YT.p.unMute(); YT.p.setVolume(100); YT.p.seekTo(0,true); YT.p.playVideo(); }catch(e){}
   } else if(ownSong){
     const s=AC.createBufferSource(); s.buffer=ownSong.buffer; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=18000; const hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=20; const g=AC.createGain(); g.gain.value=1;
@@ -945,7 +1025,7 @@ function songOnMiss(){
   else if(SNG.yt){ try{ clearTimeout(SNG.ytLow); YT.p.setVolume(45); }catch(e){} }
   else if(SNG.filt) songTone(false, now, true);
 }
-function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.yt){ SNG.yt=false; clearTimeout(SNG.ytLow); try{ YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.setVolume(100); }catch(e){} } if(SNG.src){ try{ SNG.src.stop(); }catch(e){} SNG.src=null; } }
+function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.yt){ SNG.yt=false; micStop(); clearTimeout(SNG.ytLow); try{ YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.setVolume(100); }catch(e){} } if(SNG.src){ try{ SNG.src.stop(); }catch(e){} SNG.src=null; } }
 function songName(){ const ys=ytSong(); if(ys) return ys.name.slice(0,28); if(isDance() && USR['lv'+danceLevel()]) return USR['lv'+danceLevel()].name.replace(/\.[^.]+$/,'').slice(0,16); if(isDance() && danceLevel()===3 && USR.remix) return 'Montagem Coral Remix'; if(isDance() && danceLevel()===3 && USR.phonk) return 'Montagem Neon'; if(isDance() && danceLevel()===2 && USR.thank) return 'Thank You'; if(isDance() && danceLevel()===2 && USR.fest) return 'Mutlu Adımlar'; return isUserSong() ? (songChoice==='jbl'?'JBL':(userSong()?userSong().name:'Kendi şarkın')) : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
 
 const D={posX:0, lastPad:-1, lastStepT:-9, hand:[{up:false},{up:false}], comboP:[0,0], ratingP:[null,null], tiles:[], fx:[], chart:[], ci:0, step:[-99,-99,-99,-99], side:[-1,-1], foot:[{pad:-1,lift:false},{pad:-1,lift:false}], combo:0, best:0, rating:null, pose:null, nextPose:12};
@@ -983,6 +1063,7 @@ function danceBurst(pad, good){
 function danceUpdate(dt){
   if(!SNG.playing) songStart();
   const t=songTime();
+  if(SNG.yt){ micFrame(t, dt); ytFeed(t); }
   if(!S.keyboard) forEachPlayer(()=>danceSense(t));
   else for(let i=0;i<players.length;i++){ const sd=D.side[i]; if(sd>=0) D.step[(players.length===2?2*i:0)+sd]=t; }
   // kareleri şarkı zamanına göre gönder
@@ -2336,7 +2417,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r16";
+const SURUM="r17";
 function cihazId(){let id=null;try{id=localStorage.getItem("ok-cihaz");}catch(e){}
   if(!id){const h="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";id="";for(let i=0;i<6;i++)id+=h[Math.floor(Math.random()*h.length)];try{localStorage.setItem("ok-cihaz",id);}catch(e){}}
   return id;}
@@ -2444,7 +2525,7 @@ $('btnFull').onclick = (e)=>{ e.stopPropagation(); audioInit(); toggleFullscreen
 $('btnHome').onclick = ()=>{ audioInit(); goHome(); $('btnHome').blur(); };
 function goHome(){ songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); if(typeof danceReset==='function' && isDance()) danceReset(); if(isWall()) wallReset(); S.mode='menu'; S.manualPause=false; show('menu'); try{ speechSynthesis.cancel(); }catch(e){} }
 $('btnMusic').onclick = ()=>{ audioInit(); musicToggle(); $('btnMusic').blur(); };
-window.__dbg={S,spawnObstacle,buildMesh,body}; window.__D=D; window.__songTime=songTime; window.__YT=YT; window.__SNG=SNG;
+window.__dbg={S,spawnObstacle,buildMesh,body}; window.__D=D; window.__songTime=songTime; window.__YT=YT; window.__SNG=SNG; window.__YR=YR;
 document.querySelectorAll('.hero[data-hero]').forEach(b=>b.onclick=()=>{ setHero(b.dataset.hero); audioInit(); say(b.dataset.hero==='girl'?'Kız oyuncu seçildi':'Erkek oyuncu seçildi',true); });
 setHero(heroKind);
 function setNP(n){ NP=n; try{ localStorage.setItem('ormanKosusuNP',String(n)); }catch(e){} document.querySelectorAll('.np').forEach(b=>b.classList.toggle('sel', +b.dataset.np===n)); }
@@ -2488,7 +2569,7 @@ function updSongRow(){ $('songRow').classList.toggle('hidden', !isDance()); if(!
   $('btnLvSong').textContent = (sg && !L) ? LVNAME[lv]+' şarkısı: '+songName()+' (değiştir…)' : LVNAME[lv]+' için şarkı yükle…';
   $('btnYtDel').classList.toggle('hidden', !L);
   if(L){ const nm=(YT.vid===L.id && YT.title) || L.title || 'YouTube şarkısı';
-    $('btnYtDel').textContent = 'YouTube: '+nm.slice(0,24)+(YT.vid===L.id && YT.ready ? '' : (YT.vid===L.id && YT.err ? ' (oynatılamıyor)' : ' (yükleniyor…)'))+' ✕';
+    $('btnYtDel').textContent = 'YouTube: '+nm.slice(0,24)+(L.bpm?' ('+Math.round(L.bpm)+' BPM)':'')+(YT.vid===L.id && YT.ready ? '' : (YT.vid===L.id && YT.err ? ' (oynatılamıyor)' : ' (yükleniyor…)'))+' ✕';
     if(YT.vid!==L.id) ytLoad(lv); }
   if(L && YT.vid===L.id && YT.err) $('menuErr').textContent=YT.err; }
 $('btnYt').onclick=async ()=>{ audioInit(); const id=ytParse($('ytUrl').value); const lv=danceLevel();
