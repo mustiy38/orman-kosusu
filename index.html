@@ -45,6 +45,9 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 #scnRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:2px 0 6px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
 .scn{flex-direction:row!important;gap:8px!important;padding:6px 14px!important;font-size:15px!important}
 .scn i{display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.2)}
+#ytBox{display:flex;gap:6px;align-items:center}
+#ytUrl{font:inherit;font-size:16px;padding:8px 12px;border-radius:14px;border:3px solid #8fb3aa;width:min(56vw,300px);background:#fff;color:#134A40}
+#ytWrap{position:fixed;left:0;bottom:0;width:200px;height:200px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden}
 #songRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:2px 0 6px;font-size:clamp(15px,1.7vw,21px);font-weight:700}
 .sng{padding:6px 14px!important;font-size:15px!important}
 #selRow{display:flex;flex-wrap:wrap;justify-content:center;column-gap:30px}
@@ -107,7 +110,10 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero" id="btnLvSong">Bu seviyeye şarkı yükle…</button>
     <button class="hero sng" data-sng="own" id="btnOwn" style="display:none">Kendi şarkım…</button>
     <input type="file" id="songFile" accept="audio/*" style="display:none">
+    <span id="ytBox"><input id="ytUrl" type="url" inputmode="url" placeholder="YouTube linkini yapıştır" autocomplete="off"><button class="hero" id="btnYt">Ekle</button></span>
+    <button class="hero hidden" id="btnYtDel">YouTube şarkısını kaldır</button>
   </div>
+  <div id="ytWrap" aria-hidden="true"><div id="ytPlayer"></div></div>
   <div id="selRow">
   <div id="npRow"><span>Oyuncu sayısı:</span>
     <button class="hero np" data-np="1"><svg viewBox="0 0 40 40" width="34" height="34"><circle cx="20" cy="11" r="7" fill="#134A40"/><path d="M8 38c0-9 5-15 12-15s12 6 12 15z" fill="#134A40"/></svg>Tek oyuncu</button>
@@ -763,9 +769,9 @@ const USR={own:null, jbl:null, remix:null, thank:null, fest:null, phonk:null, lv
 const LVNAME=['','Dans Kolay','Dans Orta','Dans Zor']; // cihazda kayıtlı şarkılar {name, buffer, beats, bpm}
 const USR_KEY={own:'sarki', jbl:'jbl', lv1:'sarki_lv1', lv2:'sarki_lv2', lv3:'sarki_lv3'}, USR_LABEL={own:'Kendi şarkım', jbl:'JBL'};
 function isUserSong(id=songChoice){ return id==='own'||id==='jbl'; }
-function userSong(){ if(isDance() && USR['lv'+danceLevel()]) return USR['lv'+danceLevel()]; if(isDance() && danceLevel()===3 && USR.remix) return USR.remix; if(isDance() && danceLevel()===3 && USR.phonk) return USR.phonk; if(isDance() && danceLevel()===2 && USR.thank) return USR.thank; if(isDance() && danceLevel()===2 && USR.fest) return USR.fest; return isUserSong()? USR[songChoice] : null; }
+function userSong(){ const ys=(typeof ytSong==='function')?ytSong():null; if(ys) return ys; if(isDance() && USR['lv'+danceLevel()]) return USR['lv'+danceLevel()]; if(isDance() && danceLevel()===3 && USR.remix) return USR.remix; if(isDance() && danceLevel()===3 && USR.phonk) return USR.phonk; if(isDance() && danceLevel()===2 && USR.thank) return USR.thank; if(isDance() && danceLevel()===2 && USR.fest) return USR.fest; return isUserSong()? USR[songChoice] : null; }
 const SNG={playing:false, start:0, timer:null, src:null, song:null, next:0, step:0, dur:0, tileSteps:new Set(), leadUntil:0, filt:null, gain:null};
-function songTime(){ return AC ? AC.currentTime - SNG.start : 0; }
+function songTime(){ if(SNG.yt) return ytTime(); return AC ? AC.currentTime - SNG.start : 0; }
 function songEnd(){ return SNG.dur; }
 function songScheduleBuiltin(){
   const sg=SNG.song, sp=60/sg.bpm/4, total=sg.bars*16;
@@ -839,11 +845,69 @@ function ownChart(os){
     if(b.s>1.5 && i%4===2) add(b.t+half, foot++%2); });
   return chart;
 }
+// ---------- YouTube şarkısı (seviye başına bir link; ses verisi okunamadığı için seviyeye göre sabit tempo) ----------
+const YT_BPM=[0,96,112,128], YT_KEY=lv=>'ormanKosusuYT_lv'+lv;
+const YT={api:null, p:null, ready:false, vid:null, title:'', dur:0, err:'', want:false, priming:false, t0:0, lastCt:-1, frozen:0, links:{}};
+for(const lv of [1,2,3]){ try{ const v=JSON.parse(localStorage.getItem(YT_KEY(lv))||'null'); if(v&&v.id) YT.links[lv]=v; }catch(e){} }
+function ytParse(s){ s=(s||'').trim(); if(/^[\w-]{11}$/.test(s)) return s;
+  try{ const u=new URL(s.startsWith('http')?s:'https://'+s), h=u.hostname.replace(/^(www|m|music)\./,'');
+    if(h==='youtu.be') return (u.pathname.split('/')[1]||'').slice(0,11)||null;
+    if(h.endsWith('youtube.com')||h.endsWith('youtube-nocookie.com')){ if(u.searchParams.get('v')) return u.searchParams.get('v').slice(0,11);
+      const m=u.pathname.match(/\/(shorts|embed|live|v)\/([\w-]{11})/); if(m) return m[2]; } }catch(e){}
+  return null; }
+function ytApi(){ if(YT.api) return YT.api; YT.api=new Promise((res,rej)=>{ if(window.YT&&window.YT.Player) return res();
+  const prev=window.onYouTubeIframeAPIReady; window.onYouTubeIframeAPIReady=()=>{ if(prev) try{prev();}catch(e){} res(); };
+  const s=document.createElement('script'); s.src='https://www.youtube.com/iframe_api'; s.onerror=()=>{ YT.api=null; rej(new Error('YouTube açılamadı')); }; document.head.appendChild(s); }); return YT.api; }
+const YT_ERR={2:'Link geçersiz.',5:'Video bu cihazda oynatılamıyor.',100:'Video bulunamadı ya da gizli.',101:'Bu video oyunda çalınamıyor (sahibi izin vermiyor ya da video yok). Başka bir video deneyin.',150:'Bu video oyunda çalınamıyor (sahibi izin vermiyor ya da video yok). Başka bir video deneyin.'};
+// seçili seviyenin linkini oynatıcıya yükle (çalmadan); hazır olunca süre ve başlık alınır
+async function ytLoad(lv=danceLevel()){
+  const L=YT.links[lv]; if(!L){ return false; }
+  if(YT.vid===L.id && (YT.ready||YT.err)) return YT.ready;
+  YT.ready=false; YT.err=''; YT.dur=0; YT.vid=L.id; YT.title=L.title||'';
+  try{ await ytApi(); }catch(e){ YT.err='YouTube açılamadı. İnternet bağlantısını kontrol edin.'; updSongRow(); return false; }
+  return new Promise(res=>{
+    let done=false; const fin=(ok)=>{ if(done) return; done=true; updSongRow(); res(ok); };
+    const onState=(e)=>{ const st=e.data;
+      if(YT.priming && st===1){ YT.priming=false; YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.unMute(); }
+      if(st===1 || st===2 || st===5 || st===-1){ const d=YT.p.getDuration&&YT.p.getDuration(); if(d>0 && !YT.ready && YT.vid===L.id){ YT.dur=d; const t=(YT.p.getVideoData&&YT.p.getVideoData().title)||''; if(t){ YT.title=t; L.title=t; try{ localStorage.setItem(YT_KEY(lv),JSON.stringify(L)); }catch(e){} } YT.ready=true; fin(true); } } };
+    const onErr=(e)=>{ YT.err=YT_ERR[e.data]||'Video oynatılamadı.'; YT.ready=false; fin(false); };
+    if(YT.p && YT.p.cueVideoById){ YT.onState=onState; YT.onErr=onErr; YT.p.cueVideoById(L.id); }
+    else { YT.onState=onState; YT.onErr=onErr;
+      YT.p=new window.YT.Player('ytPlayer',{width:200,height:200,videoId:L.id,playerVars:{playsinline:1,controls:0,disablekb:1,fs:0,rel:0,iv_load_policy:3,modestbranding:1},
+        events:{onReady:(e)=>{ YT.p=e.target; try{ YT.p.setVolume(100); }catch(er){} const d=YT.p.getDuration&&YT.p.getDuration(); if(d>0) onState({data:5}); }, onStateChange:e=>YT.onState&&YT.onState(e), onError:e=>YT.onErr&&YT.onErr(e)}}); }
+    setTimeout(()=>{ if(!done && YT.p && YT.p.getDuration && YT.p.getDuration()>0) onState({data:5}); }, 2500);
+    setTimeout(()=>{ if(!done){ YT.err=YT.err||'YouTube videosu yüklenemedi.'; fin(false); } }, 15000);
+  }); }
+// telefonlarda sesin açılabilmesi için oyuncunun dokunuşuyla bir kez sessiz başlat-durdur
+function ytPrime(){ if(!isDance() || !YT.ready || !YT.p) return; try{ YT.priming=true; YT.p.mute(); YT.p.playVideo(); setTimeout(()=>{ if(YT.priming){ YT.priming=false; try{ YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.unMute(); }catch(e){} } }, 1500); }catch(e){} }
+function ytSong(){ if(!isDance()) return null; const lv=danceLevel(), L=YT.links[lv]; if(!L || !YT.ready || YT.vid!==L.id || YT.failed===L.id) return null;
+  const bpm=YT_BPM[lv], sp=60/bpm, dur=Math.min(YT.dur,300), beats=[];
+  for(let i=0, t=0; t<dur; i++, t=i*sp) beats.push({t, s: i%8===0?1.6 : i%4===0?1.2 : 0.8});
+  return {yt:true, name:YT.title||'YouTube şarkısı', bpm, beats, buffer:{duration:dur}}; }
+// şarkı zamanı: oynatıcının saniyesine kilitli, kareler arası akıcı olsun diye sayfa saatiyle ilerler
+function ytTime(){ if(!YT.p || !YT.p.getPlayerState) return 0; const st=YT.p.getPlayerState(), ct=YT.p.getCurrentTime()||0, nw=performance.now()/1000;
+  if(st===0) return YT.dur+2;
+  if(st!==1){ YT.frozen=ct; YT.t0=nw-ct; YT.lastCt=ct; return ct; }
+  if(ct!==YT.lastCt){ YT.lastCt=ct; YT.ctAt=nw; if(Math.abs((nw-YT.t0)-ct)>0.12) YT.t0=nw-ct; }
+  // reklam ya da takılma: oynatıcının saniyesi ilerlemiyorsa şarkı zamanı da bekler
+  if(nw-(YT.ctAt||0)>0.8){ YT.t0=nw-ct; return ct; }
+  return nw-YT.t0; }
+// oyun durunca (duraklama, görünmeme, dikey ekran, arka plan) video da durur
+function ytTick(){ if(!SNG.yt || !YT.p || !YT.p.getPlayerState) return;
+  const want = S.mode==='play' && !document.hidden && !(IS_TOUCH && innerHeight>innerWidth), st=YT.p.getPlayerState();
+  if(want && st!==1 && st!==3) YT.p.playVideo(); else if(!want && (st===1||st===3)) YT.p.pauseVideo();
+  // şarkı 25 sn içinde başlamazsa (reklam uzun sürer ya da video açılmazsa) oyunun kendi şarkısıyla devam et
+  const nw=performance.now()/1000;
+  if(want && (YT.p.getCurrentTime()||0)<0.05){ if(!YT.waitAt) YT.waitAt=nw; else if(nw-YT.waitAt>25){ YT.waitAt=0; YT.failed=YT.vid; songStop(); D.chart=[]; D.ci=0; say('YouTube şarkısı başlamadı, oyunun şarkısıyla devam',true); } }
+  else if(!want) { if(YT.waitAt) YT.waitAt=nw-Math.min(nw-YT.waitAt,25); } else YT.waitAt=0; }
 function songStart(){
   audioInit(); musicStop();
-  SNG.start=AC.currentTime+0.4; SNG.playing=true;
+  SNG.start=AC.currentTime+0.4; SNG.playing=true; SNG.yt=false;
   const ownSong=userSong();
-  if(ownSong){
+  if(ownSong && ownSong.yt){
+    SNG.yt=true; YT.waitAt=0; YT.ctAt=0; SNG.src=null; SNG.filt=null; SNG.song=null; SNG.dur=ownSong.buffer.duration; D.chart=easyChart(ownChart(ownSong));
+    try{ YT.priming=false; YT.p.unMute(); YT.p.setVolume(100); YT.p.seekTo(0,true); YT.p.playVideo(); }catch(e){}
+  } else if(ownSong){
     const s=AC.createBufferSource(); s.buffer=ownSong.buffer; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=18000; const hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=20; const g=AC.createGain(); g.gain.value=1;
     s.connect(hp).connect(f).connect(g).connect(mOut()); s.start(SNG.start); SNG.src=s; SNG.filt=f; SNG.hp=hp; SNG.gain=g;
     SNG.dur=Math.min(ownSong.buffer.duration,300); D.chart=easyChart(ownChart(ownSong)); SNG.song=null;
@@ -865,6 +929,7 @@ function songOnHit(tile){
     mTone(NOTE(root+12+sg.scale[n%sg.scale.length]+(chorus?12:0)), at, 0.22, sg.lead, chorus?0.09:0.075, 3000);
     if(chorus) mTone(NOTE(root+24+sg.scale[(n+2)%sg.scale.length]), at, 0.18, 'triangle', 0.04);
     SNG.leadUntil=Math.max(SNG.leadUntil, nextT+0.01);
+  } else if(SNG.yt){ try{ YT.p.setVolume(100); clearTimeout(SNG.ytLow); SNG.ytLow=setTimeout(()=>{ try{ if(SNG.yt) YT.p.setVolume(45); }catch(e){} }, Math.max(300,(nextT-tile.tHit+0.25)*1000)); }catch(e){}
   } else if(SNG.filt){ songTone(true, now);
     const close=SNG.start+nextT+0.25; songTone(false, Math.max(now+0.05,close));
   }
@@ -877,10 +942,11 @@ function songOnMiss(){
   if(!AC) return; const now=AC.currentTime;
   tone(110,0.18,'square',0.08,0,-40);
   if(SNG.song) SNG.leadUntil=Math.min(SNG.leadUntil, songTime());
+  else if(SNG.yt){ try{ clearTimeout(SNG.ytLow); YT.p.setVolume(45); }catch(e){} }
   else if(SNG.filt) songTone(false, now, true);
 }
-function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.src){ try{ SNG.src.stop(); }catch(e){} SNG.src=null; } }
-function songName(){ if(isDance() && USR['lv'+danceLevel()]) return USR['lv'+danceLevel()].name.replace(/\.[^.]+$/,'').slice(0,16); if(isDance() && danceLevel()===3 && USR.remix) return 'Montagem Coral Remix'; if(isDance() && danceLevel()===3 && USR.phonk) return 'Montagem Neon'; if(isDance() && danceLevel()===2 && USR.thank) return 'Thank You'; if(isDance() && danceLevel()===2 && USR.fest) return 'Mutlu Adımlar'; return isUserSong() ? (songChoice==='jbl'?'JBL':(userSong()?userSong().name:'Kendi şarkın')) : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
+function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.yt){ SNG.yt=false; clearTimeout(SNG.ytLow); try{ YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.setVolume(100); }catch(e){} } if(SNG.src){ try{ SNG.src.stop(); }catch(e){} SNG.src=null; } }
+function songName(){ const ys=ytSong(); if(ys) return ys.name.slice(0,28); if(isDance() && USR['lv'+danceLevel()]) return USR['lv'+danceLevel()].name.replace(/\.[^.]+$/,'').slice(0,16); if(isDance() && danceLevel()===3 && USR.remix) return 'Montagem Coral Remix'; if(isDance() && danceLevel()===3 && USR.phonk) return 'Montagem Neon'; if(isDance() && danceLevel()===2 && USR.thank) return 'Thank You'; if(isDance() && danceLevel()===2 && USR.fest) return 'Mutlu Adımlar'; return isUserSong() ? (songChoice==='jbl'?'JBL':(userSong()?userSong().name:'Kendi şarkın')) : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
 
 const D={posX:0, lastPad:-1, lastStepT:-9, hand:[{up:false},{up:false}], comboP:[0,0], ratingP:[null,null], tiles:[], fx:[], chart:[], ci:0, step:[-99,-99,-99,-99], side:[-1,-1], foot:[{pad:-1,lift:false},{pad:-1,lift:false}], combo:0, best:0, rating:null, pose:null, nextPose:12};
 function danceReset(){ danceApplyLevel(); for(const t of D.tiles) if(t.mesh) scene.remove(t.mesh); for(const f of D.fx) scene.remove(f.m); D.tiles=[]; D.fx=[]; D.chart=[]; D.ci=0; D.step=[-99,-99,-99,-99]; D.side=[-1,-1]; D.combo=0; D.best=0; D.rating=null; D.pose=null; D.nextPose=12; D.posX=0; D.lastPad=-1; D.lastStepT=-9; D.foot=[]; D.hand=[{up:false},{up:false}]; D.comboP=[0,0]; D.ratingP=[null,null]; D.banner=null; songStop(); if(dance) dance.layoutPads(); }
@@ -1794,7 +1860,7 @@ function addScore(n, key, ok, txt, x, y){
 function clearObjs(){ for(const o of S.objs) if(o.mesh) scene.remove(o.mesh); S.objs=[]; }
 function resetGame(){
   clearObjs(); S.score=0; S.level=1; S.playTime=0; S.sinceSpawn=-14; S.handCoins=[];
-  S.nextHandCoin=8; S.px=0; S.popups=[]; S.banner=null; S.warned=null; S.lastType=''; S.noRunTime=0; S.runOkAcc=0; S.stats=newStats();
+  S.nextHandCoin=8; S.px=0; S.popups=[]; S.finishObj=null; S.finishAt=0; S.banner=null; S.warned=null; S.lastType=''; S.noRunTime=0; S.runOkAcc=0; S.stats=newStats();
   setupPlayers();
 }
 
@@ -1819,11 +1885,34 @@ function spawnObstacle(){
   }
   S.lastType=type;
 }
+// bitiş çizgisi: yolun üstünde kemer, yerde damalı şerit
+let finishTexC=null;
+function finishTex(){ if(finishTexC) return finishTexC; const c=document.createElement('canvas'); c.width=512; c.height=128; const g=c.getContext('2d');
+  for(let x=0;x<16;x++) for(let y=0;y<4;y++){ g.fillStyle=(x+y)%2?'#111':'#fff'; g.fillRect(x*32,y*32,32,32); }
+  g.fillStyle='rgba(19,74,64,.88)'; g.fillRect(96,22,320,84); g.fillStyle='#fff'; g.font='bold 64px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('BİTİŞ',256,66);
+  finishTexC=new THREE.CanvasTexture(c); if('colorSpace' in finishTexC) finishTexC.colorSpace=THREE.SRGBColorSpace; return finishTexC; }
+let checkTexC=null;
+function checkTex(){ if(checkTexC) return checkTexC; const c=document.createElement('canvas'); c.width=256; c.height=32; const g=c.getContext('2d');
+  for(let x=0;x<16;x++) for(let y=0;y<2;y++){ g.fillStyle=(x+y)%2?'#111':'#fff'; g.fillRect(x*16,y*16,16,16); }
+  checkTexC=new THREE.CanvasTexture(c); if('colorSpace' in checkTexC) checkTexC.colorSpace=THREE.SRGBColorSpace; return checkTexC; }
+function spawnFinish(){
+  const d=S.objs.reduce((m,o)=>Math.max(m,o.d+8), SPAWN);
+  const o={type:'finish', d, done:false, pi:0}; const g=new THREE.Group();
+  const half=players.length===2?4.6:2.9, pm=TH.postMat;
+  for(const x of [-half,half]){ const p=new THREE.Mesh(postGeo,pm); p.scale.y=3.8; p.position.set(x,1.9,0); shadowAll(p); g.add(p); }
+  const ban=new THREE.Mesh(new THREE.PlaneGeometry(half*2,half*0.5), new THREE.MeshBasicMaterial({map:finishTex(), side:THREE.DoubleSide, fog:false}));
+  ban.position.y=3.6; g.add(ban);
+  const line=new THREE.Mesh(new THREE.PlaneGeometry(half*2,0.9), new THREE.MeshBasicMaterial({map:checkTex(), fog:false}));
+  line.rotation.x=-Math.PI/2; line.position.y=0.04; g.add(line);
+  g.position.z=-o.d; scene.add(g); o.mesh=g; S.objs.push(o); S.finishObj=o;
+  say('Bitiş çizgisi göründü, koş!',true); }
+function finishRace(){ if(S.finishAt) return; S.finishAt=S.t; S.finishObj=null; S.banner={txt:'BİTİŞ!', t:S.t}; sfx.good(); say(players.length>1?'Bitiş! Tebrikler':'Bitiş! Tebrikler, harikaydın',true); }
 function curLane(){ return body.lane; }
 
 function resolve(o){
   const lane=curLane();
   switch(o.type){
+    case 'finish': finishRace(); break;
     case 'rock':
       if(o.lanes.includes(lane)){ const w=ouch('rock'); addScore(PTS.rockHit,'lane',false,w+' Kayaya çarptın'); }
       else { addScore(PTS.pass,'lane',true,'Güzel kaçış'); sfx.good(); } break;
@@ -1927,6 +2016,7 @@ function loop(){
   composer.render();
   drawHUD();
   drawCamPreview();
+  ytTick();
   requestAnimationFrame(loop);
 }
 
@@ -2003,7 +2093,8 @@ function update(dt){
   S.playTime+=dt;
   const newLevel=Math.min(8, 1+Math.floor(S.playTime/LEVEL_SEC));
   if(newLevel>S.level){ S.level=newLevel; S.banner={txt:'Seviye '+newLevel+'!', t}; say('Seviye '+newLevel,true); sfx.good(); }
-  if(S.playTime>=ROUND_SEC){ endGame(); return; }
+  if(S.finishAt){ if(t-S.finishAt>2.2){ endGame(); return; } }
+  else if(S.playTime>=ROUND_SEC+40){ endGame(); return; }
 
   const base=Math.min(12.5, 7 + (S.level-1)*0.8);
   const avgRun = players.reduce((a,p)=>a+p.body.run,0)/Math.max(1,players.length);
@@ -2024,13 +2115,13 @@ function update(dt){
       if(body.pose===o.pose){ o.hold+=dt; if(o.hold>=0.35){ o.success=true; o.panel.map=gateTex(o.pose,true); o.panel.needsUpdate=true; addScore(PTS.pose,'pose',true,'Harika poz'); sfx.good(); say('Harika!',true); } }
     }
   }
-  const near=S.objs.filter(o=>!o.done && o.type!=='coin' && (o.pi||0)===PI && o.d<17).sort((a,b)=>a.d-b.d)[0];
-  if(PI===0 && near && S.warned!==near){ S.warned=near; const w=warnText(near); say(players.length>1 && near.type==='rock' ? 'Kayalara dikkat' : w.say); }
+  const near=S.objs.filter(o=>!o.done && o.type!=='coin' && o.type!=='finish' && (o.pi||0)===PI && o.d<17).sort((a,b)=>a.d-b.d)[0];
+  if(PI===0 && near && S.warned!==near){ S.warned=near; const w=warnText(near); const sw=players.length>1 && near.type==='rock' ? 'Kayalara dikkat' : w.say; if(sw) say(sw); }
 
   // elle toplanan altın
   S.nextHandCoin-=dt;
   const gateNear=S.objs.some(o=>o.type==='gate' && (o.pi||0)===PI && !o.done && o.d<26);
-  if(S.nextHandCoin<=0 && !gateNear && body.cur && S.handCoins.length===0){
+  if(S.nextHandCoin<=0 && !gateNear && !S.finishObj && !S.finishAt && body.cur && S.handCoins.length===0){
     S.nextHandCoin=rnd(6,9);
     const c=body.base||body.cur; const camAR=video.videoWidth?video.videoHeight/video.videoWidth:9/16;
     const a=rnd(25,155)*Math.PI/180, R=rnd(0.9,1.15)*(c.torso||0.25);
@@ -2041,13 +2132,14 @@ function update(dt){
   for(const hc of S.handCoins){
     for(const h of body.hands){ if(Math.hypot((h.x-hc.x)*W,(h.y-hc.y)*H) < Math.max(55,W*0.05)) hc.got=true; }
     if(hc.got){ addScore(PTS.handCoin,'hand',true,'Altın',hc.x*W,hc.y*H); sfx.coin(); sfx.good(); }
-    else if(t-hc.born>hc.life){ hc.miss=true; addScore(PTS.handMiss,'hand',false,'Altını kaçırdın',hc.x*W,hc.y*H); sfx.bad(); }
+    else if(t-hc.born>hc.life){ hc.miss=true; S.score=Math.max(0,S.score+PTS.handMiss); S.stats.minus+=PTS.handMiss; S.stats.hand.miss++; sfx.bad(); } // kırmızı yazı ve titreme yok
   }
   S.handCoins=S.handCoins.filter(h=>!h.got&&!h.miss);
   });
   moveWorld(S.speed*dt, dt);
   const gap=Math.max(15, 25 - S.level*1.2);
-  if(S.sinceSpawn>=gap){ S.sinceSpawn=0; spawnObstacle(); }
+  if(!S.finishObj && !S.finishAt && ROUND_SEC-S.playTime <= SPAWN/Math.max(4,S.speed)){ spawnFinish(); }
+  if(S.sinceSpawn>=gap && !S.finishObj && !S.finishAt){ S.sinceSpawn=0; spawnObstacle(); }
   S.popups=S.popups.filter(p=>t-p.t<1.4);
 }
 
@@ -2057,7 +2149,7 @@ function warnText(o){
     case 'branch': return {txt:'EĞİL!', icon:'down', say:'Eğil'};
     case 'rock': {
       const lane=curLane(); const open=[-1,0,1].filter(l=>!o.lanes.includes(l));
-      if(!o.lanes.includes(lane)) return {txt:'YERİNDE KAL', icon:'stay', say:'Yerinde kal'};
+      if(!o.lanes.includes(lane)) return {txt:'', icon:'', say:''};
       const tgt=open.sort((a,b)=>Math.abs(a-lane)-Math.abs(b-lane))[0];
       return tgt<lane ? {txt:'SOLA KAY!', icon:'left', say:'Sola kay'} : {txt:'SAĞA KAY!', icon:'right', say:'Sağa kay'};
     }
@@ -2149,7 +2241,7 @@ function drawHUD(){
   players.forEach((p,i)=>{
     usePlayer(i);
     const cx = two ? (i===0?W*0.27:W*0.73) : W/2, sc = two?0.72:1;
-    const near=S.objs.filter(o=>!o.done && o.type!=='coin' && (o.pi||0)===i && o.d<17).sort((a,b)=>a.d-b.d)[0];
+    const near=S.objs.filter(o=>!o.done && o.type!=='coin' && o.type!=='finish' && (o.pi||0)===i && o.d<17).sort((a,b)=>a.d-b.d)[0];
     if(near){
       const w=warnText(near); const pulse=1+0.06*Math.sin(S.t*12);
       if(near.type==='gate'){
@@ -2158,8 +2250,7 @@ function drawHUD(){
         drawPoseFigure(cx,by+bh*0.78,bh*0.62,near.pose,'#0d2a10');
         text(near.success?'Harika!':poseLabel(near.pose),cx,by+bh*0.9,fs*0.75*sc,'#fff');
         ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(bx+14,by+12,bw-28,10); ctx.fillStyle='#134A40'; ctx.fillRect(bx+14,by+12,(bw-28)*clamp(near.hold/0.35,0,1),10);
-      } else if(w.icon==='stay') text(w.txt,cx,H*0.22,fs*0.9*sc,'#d7efe6');
-      else { text(w.txt,cx,H*0.22,fs*1.7*pulse*sc,PCOL[i]); drawArrow(w.icon,cx,H*0.33,fs*1.3*sc); }
+      } else if(w.txt){ text(w.txt,cx,H*0.22,fs*1.7*pulse*sc,PCOL[i]); drawArrow(w.icon,cx,H*0.33,fs*1.3*sc); }
     }
     if(S.mode==='play' && !S.keyboard && p.body.run<0.2 && S.noRunTime>2){ const a=0.6+0.4*Math.sin(S.t*10); text('Yerinde koş!',cx,H*0.42,fs*1.0,`rgba(255,179,168,${a})`); }
     for(const hc of S.handCoins){
@@ -2245,7 +2336,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r12";
+const SURUM="r15";
 function cihazId(){let id=null;try{id=localStorage.getItem("ok-cihaz");}catch(e){}
   if(!id){const h="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";id="";for(let i=0;i<6;i++)id+=h[Math.floor(Math.random()*h.length)];try{localStorage.setItem("ok-cihaz",id);}catch(e){}}
   return id;}
@@ -2341,19 +2432,19 @@ async function waitAssets(){ if(loadPct<100){ show('loading'); $('loadMsg').text
 $('loadLine').textContent='';
 
 $('btnCam').onclick = async ()=>{
-  audioInit(); S.keyboard=false; $('menuErr').textContent='';
+  audioInit(); YT.failed=null; ytPrime(); S.keyboard=false; $('menuErr').textContent='';
   keepAwake();
   try{ await waitAssets(); show('loading'); if(!landmarker) await initCam(); startCalib(); }
   catch(e){ console.error(e); show('menu'); $('menuErr').textContent='Kamera ya da hareket algılama açılamadı. Kamera iznini ve internet bağlantısını kontrol edin. ('+(e.message||e)+')'; }
 };
-$('btnKb').onclick = async ()=>{ audioInit(); keepAwake(); await waitAssets(); S.keyboard=true; show(null); resetGame(); body.base={}; body.lane=0; startCountdown(); };
-$('btnAgain').onclick = ()=>{ audioInit(); if(S.keyboard){ resetGame(); startCountdown(); } else startCalib(); };
+$('btnKb').onclick = async ()=>{ audioInit(); YT.failed=null; ytPrime(); keepAwake(); await waitAssets(); S.keyboard=true; show(null); resetGame(); body.base={}; body.lane=0; startCountdown(); };
+$('btnAgain').onclick = ()=>{ audioInit(); YT.failed=null; ytPrime(); if(S.keyboard){ resetGame(); startCountdown(); } else startCalib(); };
 $('btnMenu').onclick = ()=>{ songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); S.mode='menu'; show('menu'); };
 $('btnFull').onclick = (e)=>{ e.stopPropagation(); audioInit(); toggleFullscreen(); $('btnFull').blur(); };
 $('btnHome').onclick = ()=>{ audioInit(); goHome(); $('btnHome').blur(); };
 function goHome(){ songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); if(typeof danceReset==='function' && isDance()) danceReset(); if(isWall()) wallReset(); S.mode='menu'; S.manualPause=false; show('menu'); try{ speechSynthesis.cancel(); }catch(e){} }
 $('btnMusic').onclick = ()=>{ audioInit(); musicToggle(); $('btnMusic').blur(); };
-window.__dbg={S,spawnObstacle,buildMesh,body}; window.__D=D; window.__songTime=songTime;
+window.__dbg={S,spawnObstacle,buildMesh,body}; window.__D=D; window.__songTime=songTime; window.__YT=YT; window.__SNG=SNG;
 document.querySelectorAll('.hero[data-hero]').forEach(b=>b.onclick=()=>{ setHero(b.dataset.hero); audioInit(); say(b.dataset.hero==='girl'?'Kız oyuncu seçildi':'Erkek oyuncu seçildi',true); });
 setHero(heroKind);
 function setNP(n){ NP=n; try{ localStorage.setItem('ormanKosusuNP',String(n)); }catch(e){} document.querySelectorAll('.np').forEach(b=>b.classList.toggle('sel', +b.dataset.np===n)); }
@@ -2393,8 +2484,20 @@ const songsReady=(async()=>{
   updSongRow();
   songsDone=true;
 })();
-function updSongRow(){ $('songRow').classList.toggle('hidden', !isDance()); if(!isDance()) return; const lv=danceLevel(), sg=USR['lv'+lv];
-  $('btnLvSong').textContent = sg ? LVNAME[lv]+' şarkısı: '+songName()+' (değiştir…)' : LVNAME[lv]+' için şarkı yükle…'; }
+function updSongRow(){ $('songRow').classList.toggle('hidden', !isDance()); if(!isDance()) return; const lv=danceLevel(), sg=USR['lv'+lv], L=YT.links[lv];
+  $('btnLvSong').textContent = (sg && !L) ? LVNAME[lv]+' şarkısı: '+songName()+' (değiştir…)' : LVNAME[lv]+' için şarkı yükle…';
+  $('btnYtDel').classList.toggle('hidden', !L);
+  if(L){ const nm=(YT.vid===L.id && YT.title) || L.title || 'YouTube şarkısı';
+    $('btnYtDel').textContent = 'YouTube: '+nm.slice(0,24)+(YT.vid===L.id && YT.ready ? '' : (YT.vid===L.id && YT.err ? ' (oynatılamıyor)' : ' (yükleniyor…)'))+' ✕';
+    if(YT.vid!==L.id) ytLoad(lv); }
+  if(L && YT.vid===L.id && YT.err) $('menuErr').textContent=YT.err; }
+$('btnYt').onclick=async ()=>{ audioInit(); const id=ytParse($('ytUrl').value); const lv=danceLevel();
+  if(!id){ $('menuErr').textContent='Bu bir YouTube linki değil. Videonun paylaş linkini yapıştırın.'; return; }
+  $('menuErr').textContent=''; YT.links[lv]={id, title:''}; try{ localStorage.setItem(YT_KEY(lv),JSON.stringify(YT.links[lv])); }catch(e){}
+  $('ytUrl').value=''; $('ytUrl').blur(); YT.vid=null; updSongRow();
+  const ok=await ytLoad(lv); updSongRow(); if(ok){ ytPrime(); say(LVNAME[lv]+' şarkısı hazır',true); } };
+$('ytUrl').addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter') $('btnYt').click(); });
+$('btnYtDel').onclick=()=>{ const lv=danceLevel(); delete YT.links[lv]; try{ localStorage.removeItem(YT_KEY(lv)); }catch(e){} $('menuErr').textContent=''; updSongRow(); };
 $('btnLvSong').onclick=()=>{ audioInit(); pickFor='lv'+danceLevel(); $('songFile').click(); };
 await setTheme(themeId); updSongRow();
 kayit('açılış');
