@@ -25,6 +25,7 @@ h2{font-size:clamp(26px,3.5vw,48px);margin:0 0 10px;color:#ffd34d}
 p{font-size:clamp(15px,1.8vw,22px);max-width:860px;line-height:1.5;margin:6px}
 button{font-size:clamp(18px,2.1vw,28px);padding:14px 34px;margin:10px;border:0;border-radius:999px;background:#ffd34d;color:#3a2600;font-weight:800;cursor:pointer;box-shadow:0 5px 0 #a87400;font-family:inherit}
 button:active{transform:translateY(3px);box-shadow:0 2px 0 #a87400}
+@media (orientation:portrait){.overlay{padding-top:76px}} /* dik ekranda üstteki tuşlar başlığın üstüne binmesin */
 button.sec{background:#EAF1EF;color:#134A40;box-shadow:0 5px 0 #8fb3aa}
 .list{display:grid;grid-template-columns:repeat(3,minmax(0,300px));gap:8px 14px;text-align:left;font-size:clamp(14px,1.55vw,20px);margin:14px 0}
 .list div{background:rgba(255,255,255,.1);padding:10px 14px;border-radius:12px;line-height:1.35}
@@ -2442,7 +2443,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r20";
+const SURUM="r21";
 function cihazId(){let id=null;try{id=localStorage.getItem("ok-cihaz");}catch(e){}
   if(!id){const h="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";id="";for(let i=0;i<6;i++)id+=h[Math.floor(Math.random()*h.length)];try{localStorage.setItem("ok-cihaz",id);}catch(e){}}
   return id;}
