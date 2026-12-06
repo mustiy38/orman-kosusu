@@ -848,7 +848,12 @@ function ownChart(os){
 // ---------- YouTube şarkısı (seviye başına bir link; ses verisi okunamadığı için seviyeye göre sabit tempo) ----------
 const YT_BPM=[0,96,112,128], YT_KEY=lv=>'ormanKosusuYT_lv'+lv;
 const YT={api:null, p:null, ready:false, vid:null, title:'', dur:0, err:'', want:false, priming:false, t0:0, lastCt:-1, frozen:0, links:{}};
-for(const lv of [1,2,3]){ try{ const v=JSON.parse(localStorage.getItem(YT_KEY(lv))||'null'); if(v&&v.id) YT.links[lv]=v; }catch(e){} }
+// linkle eklenen şarkı üç dans seviyesinde de çalar (seviye değişince kalkmaz)
+const YT_ALL='ormanKosusuYT';
+function ytSetAll(L){ for(const lv of [1,2,3]){ if(L) YT.links[lv]=L; else delete YT.links[lv]; } try{ if(L) localStorage.setItem(YT_ALL,JSON.stringify(L)); else localStorage.removeItem(YT_ALL); for(const lv of [1,2,3]) localStorage.removeItem(YT_KEY(lv)); }catch(e){} }
+{ let v=null; try{ v=JSON.parse(localStorage.getItem(YT_ALL)||'null'); }catch(e){}
+  if(!(v&&v.id)){ for(const lv of [3,2,1]){ try{ const x=JSON.parse(localStorage.getItem(YT_KEY(lv))||'null'); if(x&&x.id && (!v || (x.bpm&&!v.bpm))) v=x; }catch(e){} } }
+  if(v&&v.id) ytSetAll(v); }
 function ytParse(s){ s=(s||'').trim(); if(/^[\w-]{11}$/.test(s)) return s;
   try{ const u=new URL(s.startsWith('http')?s:'https://'+s), h=u.hostname.replace(/^(www|m|music)\./,'');
     if(h==='youtu.be') return (u.pathname.split('/')[1]||'').slice(0,11)||null;
@@ -870,7 +875,7 @@ async function ytLoad(lv=danceLevel()){
     const onState=(e)=>{ const st=e.data;
       if(st===5 && YT.vid===L.id && !L.bpm && !L.bpmTried){ L.bpmTried=true; setTimeout(()=>ytTempo(lv), 50); }
     if(YT.priming && st===1){ YT.priming=false; YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.unMute(); }
-      if(st===1 || st===2 || st===5 || st===-1){ const d=YT.p.getDuration&&YT.p.getDuration(); if(d>0 && !YT.ready && YT.vid===L.id){ YT.dur=d; const t=(YT.p.getVideoData&&YT.p.getVideoData().title)||''; if(t){ YT.title=t; L.title=t; try{ localStorage.setItem(YT_KEY(lv),JSON.stringify(L)); }catch(e){} } YT.ready=true; fin(true); } } };
+      if(st===1 || st===2 || st===5 || st===-1){ const d=YT.p.getDuration&&YT.p.getDuration(); if(d>0 && !YT.ready && YT.vid===L.id){ YT.dur=d; const t=(YT.p.getVideoData&&YT.p.getVideoData().title)||''; if(t){ YT.title=t; L.title=t; ytSetAll(L); } YT.ready=true; fin(true); } } };
     const onErr=(e)=>{ YT.err=YT_ERR[e.data]||'Video oynatılamadı.'; YT.ready=false; fin(false); };
     if(YT.p && YT.p.cueVideoById){ YT.onState=onState; YT.onErr=onErr; YT.p.cueVideoById(L.id); }
     else { YT.onState=onState; YT.onErr=onErr;
@@ -921,7 +926,7 @@ async function ytTempo(lv){ const L=YT.links[lv]; if(!L || L.bpm) return;
   try{ const r=await jsonp('https://api.deezer.com/search?limit=8&q='+encodeURIComponent(q)); const list=((r&&r.data)||[]).filter(x=>x.preview);
     const tr=list.find(x=>YT.dur && Math.abs(x.duration-YT.dur)<20) || list[0]; if(!tr) return;
     const ab=await (await fetch(tr.preview)).arrayBuffer(); const a=await analyzeSong(null, ab, 'onizleme');
-    if(a && a.bpmX>60 && a.bpmX<190 && YT.links[lv]===L){ L.bpm=+a.bpmX.toFixed(2); L.dz=((tr.artist&&tr.artist.name)||'')+' - '+tr.title; try{ localStorage.setItem(YT_KEY(lv),JSON.stringify(L)); }catch(e){} updSongRow(); }
+    if(a && a.bpmX>60 && a.bpmX<190 && YT.links[lv]===L){ L.bpm=+a.bpmX.toFixed(2); L.dz=((tr.artist&&tr.artist.name)||'')+' - '+tr.title; ytSetAll(L); updSongRow(); }
   }catch(e){ console.warn('tempo bulunamadı', e); } }
 async function micStart(){ if(YR.mic || YR.busy) return !!YR.mic; YR.busy=true;
   try{ audioInit(); const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
@@ -2417,7 +2422,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r17";
+const SURUM="r18";
 function cihazId(){let id=null;try{id=localStorage.getItem("ok-cihaz");}catch(e){}
   if(!id){const h="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";id="";for(let i=0;i<6;i++)id+=h[Math.floor(Math.random()*h.length)];try{localStorage.setItem("ok-cihaz",id);}catch(e){}}
   return id;}
@@ -2574,11 +2579,11 @@ function updSongRow(){ $('songRow').classList.toggle('hidden', !isDance()); if(!
   if(L && YT.vid===L.id && YT.err) $('menuErr').textContent=YT.err; }
 $('btnYt').onclick=async ()=>{ audioInit(); const id=ytParse($('ytUrl').value); const lv=danceLevel();
   if(!id){ $('menuErr').textContent='Bu bir YouTube linki değil. Videonun paylaş linkini yapıştırın.'; return; }
-  $('menuErr').textContent=''; YT.links[lv]={id, title:''}; try{ localStorage.setItem(YT_KEY(lv),JSON.stringify(YT.links[lv])); }catch(e){}
+  $('menuErr').textContent=''; ytSetAll({id, title:''});
   $('ytUrl').value=''; $('ytUrl').blur(); YT.vid=null; updSongRow();
-  const ok=await ytLoad(lv); updSongRow(); if(ok){ ytPrime(); say(LVNAME[lv]+' şarkısı hazır',true); } };
+  const ok=await ytLoad(lv); updSongRow(); if(ok){ ytPrime(); say('Şarkı hazır, üç dansta da çalacak',true); } };
 $('ytUrl').addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Enter') $('btnYt').click(); });
-$('btnYtDel').onclick=()=>{ const lv=danceLevel(); delete YT.links[lv]; try{ localStorage.removeItem(YT_KEY(lv)); }catch(e){} $('menuErr').textContent=''; updSongRow(); };
+$('btnYtDel').onclick=()=>{ ytSetAll(null); $('menuErr').textContent=''; updSongRow(); };
 $('btnLvSong').onclick=()=>{ audioInit(); pickFor='lv'+danceLevel(); $('songFile').click(); };
 await setTheme(themeId); updSongRow();
 kayit('açılış');
