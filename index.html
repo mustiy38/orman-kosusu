@@ -129,7 +129,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero" data-hero="boy"><svg viewBox="0 0 60 70" width="54" height="63"><circle cx="30" cy="20" r="12" fill="#eab995"/><path d="M17 19a13 13 0 0 1 26 0c-3-3-8-4-13-4s-10 1-13 4z" fill="#2a1a0f"/><circle cx="25" cy="21" r="1.6" fill="#1b120c"/><circle cx="35" cy="21" r="1.6" fill="#1b120c"/><rect x="19" y="35" width="22" height="18" rx="5" fill="#2e74d8"/><rect x="19" y="44" width="22" height="4" fill="#f2c230"/><rect x="20" y="53" width="20" height="9" rx="2" fill="#3d4a57"/></svg>Erkek</button>
   </div>
   </div>
-  <p class="note" id="genNote">Dansta kare gelince o tarafa (sağa ya da sola) bir adım kay, el karesi gelince elini kaldır; doğru yaptıkça şarkı çalar. İki oyuncuda herkes kendi iki sırasını sağa-sola kayarak oynar. İki oyuncuda aynı kameranın karşısında yan yana durulur; her oyuncunun kendi şeridi ve puanı olur. Doğru hareket puan kazandırır, yapılmayan hareket puan düşürür. Bir tur 3 dakika sürer. Müziği M tuşuyla açıp kapatabilirsin.<br>Kameradan 2-3 adım uzakta dur, etrafında çarpabileceğin eşya olmasın.</p>
+  <p class="note" id="genNote">Dansta yerinde dur: sol kare gelince sol ayağını, sağ kare gelince sağ ayağını kaldırıp indir; el karesi gelince elini kaldır. Doğru yaptıkça şarkı çalar. İki oyuncuda herkes kendi iki sırasını ayaklarıyla oynar. İki oyuncuda aynı kameranın karşısında yan yana durulur; her oyuncunun kendi şeridi ve puanı olur. Doğru hareket puan kazandırır, yapılmayan hareket puan düşürür. Bir tur 3 dakika sürer. Müziği M tuşuyla açıp kapatabilirsin.<br>Kameradan 2-3 adım uzakta dur, etrafında çarpabileceğin eşya olmasın.</p>
   <p class="note" id="menuTip"></p>
   <p class="note" id="loadLine">Orman yükleniyor...</p>
   <div>
@@ -303,7 +303,7 @@ function processLandmarks(lm, t){
   if(body.ducking) body.duckUntil = t + 0.35;
 
   // Şerit (sağa - sola)
-  const dx = hipX - B.hipX, th = 0.55*B.shW, hy = 0.12*B.shW;
+  const dx = hipX - B.hipX, th = 0.45*B.shW, hy = 0.1*B.shW;
   if(dx < -(th+hy)) body.lane=-1; else if(dx > th+hy) body.lane=1; else if(Math.abs(dx) < th-hy) body.lane=0;
 
   // Yerinde koşu: dizler ya da ayak bilekleri sırayla kalkar; yedek olarak gövdenin inip kalkması
@@ -361,6 +361,7 @@ self.onmessage=async (e)=>{
     }catch(er){ self.postMessage({type:'error', msg:String(er&&er.message||er)}); }
     return;
   }
+  if(m.type==='opts'){ try{ if(lm) await lm.setOptions({numPoses:m.n, outputSegmentationMasks:m.masks}); }catch(er){} return; }
   if(m.type==='frame'){
     const bmp=m.bmp; let res=null;
     try{ res=lm.detectForVideo(bmp,m.ts); }catch(er){}
@@ -391,7 +392,16 @@ function startWorker(){
     w.postMessage({type:'init', bundle:base+'/vision_bundle.cjs', wasm:base+'/wasm', model:MODEL_URL});
   });
 }
+// hareket algılama hızı: saniyedeki sonuç sayısı ve kareden sonuca geçen süre (giriş kaydına yazılır)
+const PST={sent:0, last:0, fps:0, lat:0};
+function poseStat(){ const nw=performance.now(); PST.n=(PST.n||0)+1; if(PST.sent){ const l=nw-PST.sent; PST.raw=l; if(PST.n>10) PST.lat=PST.lat?PST.lat*0.9+l*0.1:l; }
+  if(PST.last){ const f=1000/Math.max(1,nw-PST.last); PST.fps=PST.fps?PST.fps*0.9+f*0.1:f; } PST.last=nw; }
+// algılayıcı yalnız gerektiği kadar çalışsın: oyuncu sayısı kadar kişi, maske yalnız gerçek görüntüde
+let PO={n:0, mk:null};
+function poseOpts(){ const n=Math.max(1,players.length||NP||1), mk=avatarMode==='real' && !S.keyboard; if(n===PO.n && mk===PO.mk) return; PO={n,mk};
+  try{ if(poseWorker) poseWorker.postMessage({type:'opts', n, masks:mk}); else if(landmarker && landmarker.setOptions) landmarker.setOptions({numPoses:n, outputSegmentationMasks:mk}); }catch(e){} }
 function onPoseResult(m){
+  poseStat();
   handlePoses(m.lms||[], (m.rgbas||[]).map(a=>({rgba:a,w:m.mw,h:m.mh})));
 }
 
@@ -433,11 +443,11 @@ function detect(){
     if(workerBusy) return;
     lastVT = video.currentTime; workerBusy=true;
     const wantMask = !!body.base && useReal() && (S.mode==='turn' ? true : ((isDance() || !useBackView()) && (maskTick++ % (Q.level>=2?3:2))===0));
-    (video.videoWidth>720 ? createImageBitmap(video,{resizeWidth:640,resizeHeight:Math.round(640*video.videoHeight/video.videoWidth),resizeQuality:'low'}) : createImageBitmap(video)).then(bmp=>{ poseWorker.postMessage({type:'frame', bmp, ts:performance.now(), wantMask}, [bmp]); }).catch(()=>{ workerBusy=false; });
+    (video.videoWidth>720 ? createImageBitmap(video,{resizeWidth:640,resizeHeight:Math.round(640*video.videoHeight/video.videoWidth),resizeQuality:'low'}) : createImageBitmap(video)).then(bmp=>{ PST.sent=performance.now(); poseWorker.postMessage({type:'frame', bmp, ts:performance.now(), wantMask}, [bmp]); }).catch(()=>{ workerBusy=false; });
     return;
   }
-  lastVT = video.currentTime;
-  let res; try{ res = landmarker.detectForVideo(video, performance.now()); }catch(e){ return; }
+  lastVT = video.currentTime; PST.sent=performance.now();
+  let res; try{ res = landmarker.detectForVideo(video, performance.now()); }catch(e){ return; } poseStat();
   const masks=(res&&res.segmentationMasks)||[]; const doMask=(maskTick++ % 2===0);
   const ms=masks.map(mk=>{ let r=null; if(doMask){ const f=mk.getAsFloat32Array(), rgba=new Uint8ClampedArray(mk.width*mk.height*4);
     for(let i=0,j=3;i<f.length;i++,j+=4){ const a=f[i]; rgba[j]= a<0.2?0 : a>0.8?255 : ((a-0.2)/0.6)*255; } r={rgba,w:mk.width,h:mk.height}; } try{ mk.close(); }catch(e){} return r; });
@@ -1063,11 +1073,16 @@ function dancePadOf(x){ const B=body.base; if(!B) return -1; const r=(x-B.hipX)/
 function danceSense(t){
   const c=body.cur, B=body.base; if(!c||!B||!c.la) return;
   const T=B.torso; const base=B.ankY ?? Math.max(c.la.y,c.ra.y); const off=players.length===2?2*PI:0;
-  // sağa-sola kayma: kalça başlangıç yerinin solundaysa sol şerit, sağındaysa sağ şerit
-  const dx=c.hipX-B.hipX, th=0.3*B.shW, hy=0.1*B.shW; let sd=D.side[PI];
-  if(dx<-(th+hy)) sd=0; else if(dx>th+hy) sd=1; else if(Math.abs(dx)<th-hy) sd=-1;
-  if(sd!==D.side[PI]){ D.lastStepP=D.lastStepP||[-9,-9]; D.lastStepP[PI]=S.t; }
-  D.side[PI]=sd; if(sd>=0) D.step[off+sd]=t;
+  // yerinde ayak kaldırma: sol ayak kalkınca sol şerit, sağ ayak kalkınca sağ şerit (sağa-sola kaymak gerekmez)
+  D.lift=D.lift||[[false,false],[false,false]]; const lf=D.lift[PI];
+  [[c.la,c.lk,c.rk],[c.ra,c.rk,c.lk]].forEach(([an,kn,okn],k)=>{
+    let up=null;
+    if(an && an.v>0.35) up = base-an.y > (lf[k]?0.05:0.09)*T;                       // bilek yerden kalktı
+    if(kn && okn && kn.v>0.35 && okn.v>0.35){ const kd=(okn.y-kn.y)/T; if(kd > (lf[k]?0.07:0.12)) up=true; else if(up===null) up=false; } // diz öbür dizden yukarıda
+    if(up===null) return;
+    if(up && !lf[k]){ D.lastStepP=D.lastStepP||[-9,-9]; D.lastStepP[PI]=S.t; }
+    lf[k]=up; if(up) D.step[off+k]=t; });
+  D.side[PI] = -1; // oyuncu ortada kalır
   // eller (yalnız tek oyuncu): bilek omuzun üstüne çıkınca
   if(players.length<2){
     // el omuz hizasına yakın ya da üstündeyse kalkık sayılır; kalkık kaldıkça o an gelen el şeridi tutulur.
@@ -2444,7 +2459,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r22";
+const SURUM="r23";
 // eski sürüm önbellekten açıldıysa: menüdeyken yeni sürümü bulup sayfayı bir kez yenile
 async function surumKontrol(){ try{ if(S.mode!=='menu') return;
   const r=await fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}); if(!r.ok) return;
@@ -2511,14 +2526,14 @@ async function kayit(olay, puan){
     const th=THEMES.find(t=>t.id===themeId); b.append(FORM_F.sahne,th?th.name:themeId);
     b.append(FORM_F.ayar,oyunAyari());
     if(puan!==undefined) b.append(FORM_F.puan,String(puan));
-    b.append(FORM_F.bilgi,(await telefonBilgisi())+" · "+SURUM);
+    b.append(FORM_F.bilgi,(await telefonBilgisi())+" · "+SURUM+(olay==='oyun bitti' && PST.fps && !S.keyboard ? " · algılama "+PST.fps.toFixed(1)+" kare/sn, "+Math.round(PST.lat)+" ms" : ""));
     fetch(FORM_URL,{method:"POST",mode:"no-cors",body:b,keepalive:true}).catch(()=>{});
   }catch(e){}
 }
 
 // ================== AKIŞ ==================
 function show(id){ ['menu','loading','over'].forEach(x=>$(x).classList.toggle('hidden', x!==id)); }
-function startCalib(){ show(null); resetGame(); players.forEach(p=>{ p.body.base=null; p.body.cur=null; }); S.mode='calib'; S.calibOkSince=0; say('Kameranın karşısına geç',true); }
+function startCalib(){ show(null); resetGame(); poseOpts(); players.forEach(p=>{ p.body.base=null; p.body.cur=null; }); S.mode='calib'; S.calibOkSince=0; say('Kameranın karşısına geç',true); }
 function startTurn(){ S.mode='turn'; S.turn={phase:'wait', start:now(), backSince:0, frontSince:0, lastCap:0}; say('Şimdi arkanı dön',true); }
 function startCountdown(){ if(isDance()) danceReset(); if(isWall()) wallReset(); show(null); S.mode='count'; S.countStart=now(); S.lastCount=-1; S.lastPlayT=0; players.forEach(p=>p.body.jumpUntil=0); }
 function endGame(){
@@ -2560,7 +2575,7 @@ $('btnFull').onclick = (e)=>{ e.stopPropagation(); audioInit(); toggleFullscreen
 $('btnHome').onclick = ()=>{ audioInit(); goHome(); $('btnHome').blur(); };
 function goHome(){ songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); if(typeof danceReset==='function' && isDance()) danceReset(); if(isWall()) wallReset(); S.mode='menu'; S.manualPause=false; show('menu'); try{ speechSynthesis.cancel(); }catch(e){} }
 $('btnMusic').onclick = ()=>{ audioInit(); musicToggle(); $('btnMusic').blur(); };
-window.__dbg={S,spawnObstacle,buildMesh,body}; window.__D=D; window.__songTime=songTime; window.__YT=YT; window.__SNG=SNG; window.__YR=YR;
+window.__PST=()=>PST; window.__dbg={S,spawnObstacle,buildMesh,body}; window.__D=D; window.__songTime=songTime; window.__YT=YT; window.__SNG=SNG; window.__YR=YR;
 document.querySelectorAll('.hero[data-hero]').forEach(b=>b.onclick=()=>{ setHero(b.dataset.hero); audioInit(); say(b.dataset.hero==='girl'?'Kız oyuncu seçildi':'Erkek oyuncu seçildi',true); });
 setHero(heroKind);
 function setNP(n){ NP=n; try{ localStorage.setItem('ormanKosusuNP',String(n)); }catch(e){} document.querySelectorAll('.np').forEach(b=>b.classList.toggle('sel', +b.dataset.np===n)); }
