@@ -1171,7 +1171,7 @@ function wallReset(){ for(const w of WALLS.list){ scene.remove(w.mesh); w.mesh.u
 function wallTravel(){ const L=WALL_LV[wallLevel()-1]; return L.tr - (WALLS.n%WALL_PER)*0.1; }
 function wallSpawn(){
   const lv=wallLevel(), L=WALL_LV[lv-1];
-  if(WALLS.n%WALL_PER===0){ S.level=lv; S.banner={txt:'Seviye '+lv+'!', t:S.t}; WALLS.banner={txt:'SEVİYE '+lv, col:['#7dff8a','#19e6c8','#ffd34d','#ff8a1c','#ff3fd2'][lv-1], t:S.t}; if(lv>1) sfx.good(); }
+  if(WALLS.n%WALL_PER===0){ S.level=lv; if(lv>1) sfx.good(); } // seviye yalnız sesli söylenir
   const lo=L.from, hi=Math.min(WALL_POSES.length-1,L.to); let i; do{ i=lo+Math.floor(Math.random()*(hi-lo+1)); }while(i===WALLS.lastPose && hi>lo); WALLS.lastPose=i;
   const pose=WALL_POSES[i]; const tr=wallTravel();
   const w={pose, pass:L.pass, tArr:S.t+tr+(WALLS.n%WALL_PER===0&&lv>1?1.2:0), tr:tr+(WALLS.n%WALL_PER===0&&lv>1?1.2:0), mesh:wallMakeMesh(pose, players.length), best:[0,0], done:false, ok:[false,false]};
@@ -2092,7 +2092,7 @@ function update(dt){
   if(isDance()){ moveWorld(6*dt,dt); danceUpdate(dt); S.popups=S.popups.filter(p=>t-p.t<1.4); return; }
   S.playTime+=dt;
   const newLevel=Math.min(8, 1+Math.floor(S.playTime/LEVEL_SEC));
-  if(newLevel>S.level){ S.level=newLevel; S.banner={txt:'Seviye '+newLevel+'!', t}; say('Seviye '+newLevel,true); sfx.good(); }
+  if(newLevel>S.level){ S.level=newLevel; say('Seviye '+newLevel,true); sfx.good(); }
   if(S.finishAt){ if(t-S.finishAt>2.2){ endGame(); return; } }
   else if(S.playTime>=ROUND_SEC+40){ endGame(); return; }
 
@@ -2336,7 +2336,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r15";
+const SURUM="r16";
 function cihazId(){let id=null;try{id=localStorage.getItem("ok-cihaz");}catch(e){}
   if(!id){const h="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";id="";for(let i=0;i<6;i++)id+=h[Math.floor(Math.random()*h.length)];try{localStorage.setItem("ok-cihaz",id);}catch(e){}}
   return id;}
