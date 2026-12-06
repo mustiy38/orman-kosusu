@@ -832,15 +832,21 @@ async function analyzeSong(file, rawAB, rawName){
       for(let off2=0; off2<lag; off2+=1){ let v=0; for(let p=off2;p<N;p+=lag) v+=o[Math.round(p)]||0; if(v>bb){ bb=v; bestLag=lag; bestOff=off2; } } } }
   const beats=[]; const mean=o.reduce((a,b)=>a+b,0)/N;
   for(let p=bestOff;p<N;p+=bestLag){ let i=Math.round(p), m=i; for(let d=-2;d<=2;d++){ if((o[i+d]||0)>(o[m]||0)) m=i+d; } beats.push({t:m*hs, s:(o[m]||0)/(mean*4+1e-9)}); }
+  // her vuruşun bas gücü (180 Hz altı); şarkının en güçlü bas vuruşlarına yakın olanlar "güçlü bas"
+  const bw=Math.max(2,Math.round(0.12/hs));
+  for(const b of beats){ const i0=Math.max(0,Math.round(b.t/hs)-1); let m=0; for(let i=i0;i<Math.min(N,i0+bw);i++) if(e[i]>m) m=e[i]; b.bass=20*Math.log10(m+1e-9); }
+  const bs=beats.map(b=>b.bass).sort((a,b)=>a-b), P=q=>bs.length?bs[Math.min(bs.length-1,Math.floor(q*bs.length))]:-200;
+  const thr=Math.max(P(0.6), P(0.98)-9), contrast=P(0.98)-P(0.3)>6;
+  beats.forEach(b=>{ b.strong = contrast && b.bass>=thr; });
   return {name:(rawName||file.name).replace(/\.[^.]+$/,''), buffer:buf, beats, bpm:Math.round(60/(bestLag*hs)), bpmX:60/(bestLag*hs)};
 }
 function ownChart(os){
-  const chart=[]; let foot=0; const half=(60/os.bpm)/2; const two=players.length===2;
+  const chart=[]; let foot=0, hand=0; const half=(60/os.bpm)/2; const two=players.length===2;
   const add=(t,k)=>{ if(two){ chart.push({t,pad:k}); chart.push({t,pad:2+k}); } else chart.push({t,pad:k}); };
   os.beats.forEach((b,i)=>{ if(b.t<3 || b.t>os.buffer.duration-3) return; if(i<8 && i%2) return;
     if(isNeon() && !two && i%32===16){ chart.push({t:b.t, dodge:(i/32)%2<1?'L':'R'}); return; }
     if(isNeon() && !two && b.s>1.3 && i%8===0){ add(b.t,2); add(b.t,3); return; }
-    if(!two && b.s>1.1 && i%4===0){ add(b.t, 2+((i/4)%2)); return; }
+    if(!two && b.strong){ chart.push({t:b.t, pad:2+(hand++%2)}); return; } // güçlü bas: el
     add(b.t, foot++%2);
     if(b.s>1.5 && i%4===2) add(b.t+half, foot++%2); });
   return chart;
@@ -912,7 +918,7 @@ function ytTick(){ if(!SNG.yt || !YT.p || !YT.p.getPlayerState) return;
 // vuruşların yeri ve sık/seyrek bölümler: oyun sırasında hoparlörden gelen ses mikrofonla dinlenir.
 const YR={mic:null, an:null, spec:null, prev:null, lvl:-90, lvlMin:0, lvlMax:-200, fMean:0, lastOn:-9, onsets:[], px:0, py:0, w:0, phase:0, inten:0.5, env:new Float32Array(800), envBin:-1, micBpm:0, lastAc:0, err:false};
 function ytBpm(){ const L=YT.links[danceLevel()]; return (L&&L.bpm) || YR.micBpm || YT_BPM[danceLevel()]; }
-function yrReset(){ Object.assign(YR,{prev:null, lvl:-90, lvlMin:0, lvlMax:-200, fMean:0, lastOn:-9, onsets:[], px:0, py:0, w:0, phase:0, inten:0.5, envBin:-1, lastAc:0}); YR.env.fill(0); }
+function yrReset(){ Object.assign(YR,{tot:null, bas:null, basMax:-200, basMin:0, basAt:null, prev:null, lvl:-90, lvlMin:0, lvlMax:-200, fMean:0, lastOn:-9, onsets:[], px:0, py:0, w:0, phase:0, inten:0.5, envBin:-1, lastAc:0}); YR.env.fill(0); }
 function ytClean(t){ return (t||'').replace(/\(.*?\)|\[.*?\]|【.*?】|\{.*?\}/g,' ')
   .replace(/\b(official|video|music|audio|lyrics?|hd|hq|4k|8k|remaster(ed)?|mv|clip|klip|visualizer|live|canlı|ft|feat)\b\.?/gi,' ')
   .replace(/(resmi|şarkı sözleri|sözleri)/gi,' ').replace(/[|_"“”#]/g,' ').replace(/\s+/g,' ').trim(); }
@@ -938,8 +944,15 @@ function micStop(){ if(YR.mic){ YR.mic.getTracks().forEach(t=>t.stop()); YR.mic=
 const MIC_LAT=0.03;
 function micFrame(t, dt){ if(!YR.an || !(dt>0)) return; const sp=YR.spec; YR.an.getFloatFrequencyData(sp);
   const n=Math.min(sp.length, 220); if(!YR.prev) YR.prev=new Float32Array(n);
+  const bb=Math.max(2, Math.round(150/(AC.sampleRate/1024))); let bE=0; for(let i=1;i<=bb;i++){ const m=Math.pow(10,(isFinite(sp[i])?sp[i]:-140)/20); bE+=m*m; }
   let en=0, fl=0; for(let i=1;i<n;i++){ const m=Math.pow(10,(isFinite(sp[i])?sp[i]:-140)/20); en+=m*m; const d=m-YR.prev[i]; if(d>0) fl+=d*(i<14?2.5:1); YR.prev[i]=m; }
   const tm=t-MIC_LAT, db=10*Math.log10(en+1e-14);
+  // güçlü bas: 150 Hz altı ses, şarkıda duyulan en güçlü basa yakınsa
+  const bdb=10*Math.log10(bE+1e-14); YR.bas = YR.bas==null ? bdb : YR.bas+(bdb-YR.bas)*Math.min(1,dt/0.12);
+  YR.basMax=Math.max(YR.bas, (YR.basMax??-200)-dt*0.3); YR.basMin=Math.min(YR.bas, (YR.basMin??0)+dt*0.3);
+  YR.tot = YR.tot==null ? db : YR.tot+(db-YR.tot)*Math.min(1,dt/0.12);
+  // sesin çoğunu bas oluşturuyor ve şarkıda duyulan en güçlü basa yakın: güçlü bas bölümü
+  if(YR.bas-YR.tot>-4 && YR.bas>YR.basMax-6 && YR.basMax-YR.basMin>12 && tm>4) YR.basAt=tm;
   // ses yüksekliği: kısa ortalama, yavaş değişen en düşük / en yüksek
   YR.lvl += (db-YR.lvl)*Math.min(1, dt/1.0);
   YR.lvlMax = Math.max(YR.lvl, YR.lvlMax - dt*0.4); YR.lvlMin = Math.min(YR.lvl, YR.lvlMin + dt*0.4);
@@ -980,7 +993,7 @@ function ytFeed(t){ const bl=60/ytBpm(), hb=bl/2, ph=YR.mic ? YR.phase : 0;
     let step=1; while(step*hb<floor || step*hb<want*bl-1e-6) step*=2; // yarım vuruş katları: 1,2,4,8...
     if(k%step) continue; if(tb-D.ytLast<floor-0.01) continue;
     D.ytLast=tb;
-    const hand = !two && lv>=2 && it>0.55 && (k%(step*4)===0);
+    const hand = !two && YR.basAt!=null && t-MIC_LAT-YR.basAt<0.6; // güçlü bas duyuluyorsa el şeridi
     if(hand){ D.chart.push({t:tb, pad:2+(D.ytFoot%2)}); }
     else if(two){ const f=D.ytFoot%2; D.chart.push({t:tb,pad:f}); D.chart.push({t:tb,pad:2+f}); }
     else D.chart.push({t:tb, pad:D.ytFoot%2});
@@ -1015,20 +1028,27 @@ function songOnHit(tile){
     if(chorus) mTone(NOTE(root+24+sg.scale[(n+2)%sg.scale.length]), at, 0.18, 'triangle', 0.04);
     SNG.leadUntil=Math.max(SNG.leadUntil, nextT+0.01);
   } else if(SNG.yt){ try{ YT.p.setVolume(100); clearTimeout(SNG.ytLow); SNG.ytLow=setTimeout(()=>{ try{ if(SNG.yt) YT.p.setVolume(45); }catch(e){} }, Math.max(300,(nextT-tile.tHit+0.25)*1000)); }catch(e){}
-  } else if(SNG.filt){ songTone(true, now);
-    const close=SNG.start+nextT+0.25; songTone(false, Math.max(now+0.05,close));
+  } else if(SNG.filt){ const hand=isHandPad(tile.pad), band=hand?'bas':'tiz';
+    const nb=D.chart.find(c=>c.t>tile.tHit+0.02 && c.pad!=null && isHandPad(c.pad)===hand);
+    bandTone(band, true, now);
+    if(nb) bandTone(band, false, Math.max(now+0.05, SNG.start+nb.t+0.25)); // sıradaki aynı tür şerit de tutturulmazsa kapanır
   }
 }
 // kendi şarkısı / JBL: ses seviyesi hep aynı; kaçırınca yalnız bas ve tizler kesilir, doğru basınca tam ses
 function songTone(open, at, now){ if(!SNG.filt) return; const k=open?0.03:0.08;
   if(open||now){ SNG.filt.frequency.cancelScheduledValues(at); SNG.hp.frequency.cancelScheduledValues(at); SNG.gain.gain.cancelScheduledValues(at); }
   SNG.filt.frequency.setTargetAtTime(open?18000:2200, at, k); SNG.hp.frequency.setTargetAtTime(open?20:450, at, k); SNG.gain.gain.setTargetAtTime(open?1:1.15, at, k); }
-function songOnMiss(){
+function isHandPad(p){ const d=DPAD()[p]; return !!(d && d.hand); }
+// tiz: alçak geçiren süzgeç (ayak şeritleri) · bas: yüksek geçiren süzgeç (el şeritleri)
+function bandTone(band, open, at, now){ if(!SNG.filt) return; const k=open?0.03:0.08, node=band==='bas'?SNG.hp:SNG.filt;
+  if(open||now) node.frequency.cancelScheduledValues(at);
+  if(band==='bas') node.frequency.setTargetAtTime(open?20:300, at, k); else node.frequency.setTargetAtTime(open?18000:1500, at, k); }
+function songOnMiss(tile){
   if(!AC) return; const now=AC.currentTime;
   tone(110,0.18,'square',0.08,0,-40);
   if(SNG.song) SNG.leadUntil=Math.min(SNG.leadUntil, songTime());
   else if(SNG.yt){ try{ clearTimeout(SNG.ytLow); YT.p.setVolume(45); }catch(e){} }
-  else if(SNG.filt) songTone(false, now, true);
+  else if(SNG.filt) bandTone(tile && tile.pad!=null && isHandPad(tile.pad) ? 'bas' : 'tiz', false, now, true);
 }
 function songStop(){ SNG.playing=false; clearInterval(SNG.timer); if(SNG.yt){ SNG.yt=false; micStop(); clearTimeout(SNG.ytLow); try{ YT.p.pauseVideo(); YT.p.seekTo(0,true); YT.p.setVolume(100); }catch(e){} } if(SNG.src){ try{ SNG.src.stop(); }catch(e){} SNG.src=null; } }
 function songName(){ const ys=ytSong(); if(ys) return ys.name.slice(0,28); if(isDance() && USR.ortak) return USR.ortak.name.replace(/\.[^.]+$/,'').slice(0,16); if(isDance() && danceLevel()===3 && USR.remix) return 'Montagem Coral Remix'; if(isDance() && danceLevel()===3 && USR.phonk) return 'Montagem Neon'; if(isDance() && danceLevel()===2 && USR.thank) return 'Thank You'; if(isDance() && danceLevel()===2 && USR.fest) return 'Mutlu Adımlar'; return isUserSong() ? (songChoice==='jbl'?'JBL':(userSong()?userSong().name:'Kendi şarkın')) : (SONGS.find(s=>s.id===songChoice)||SONGS[0]).name; }
@@ -1097,7 +1117,7 @@ function danceUpdate(dt){
       if(isNeon() && D.comboP[ow]>0 && D.comboP[ow]%10===0){ const BN=[['İNANILMAZ!','#ff3fd2'],['TEBRİKLER!','#19e6c8'],['MUHTEŞEM!','#ff8a1c'],['SÜPERSİN!','#3fb8ff']]; const b=BN[Math.floor(Math.random()*BN.length)]; D.banner={txt:b[0], col:b[1], t:S.t, ow}; }
       danceBurst(tile.pad,true); D.step[tile.pad]=-99; songOnHit(tile);
     } else if(t>tile.tHit+DLATE){
-      tile.done=true; const ow=danceOwner(tile.pad); D.comboP[ow]=0; D.combo=D.comboP[0]; usePlayer(ow); addScoreQuiet(-3,'step',false); usePlayer(0); D.ratingP[ow]={txt:'KAÇTI', col:'#ff6a5a', t:S.t}; danceBurst(tile.pad,false); songOnMiss();
+      tile.done=true; const ow=danceOwner(tile.pad); D.comboP[ow]=0; D.combo=D.comboP[0]; usePlayer(ow); addScoreQuiet(-3,'step',false); usePlayer(0); D.ratingP[ow]={txt:'KAÇTI', col:'#ff6a5a', t:S.t}; danceBurst(tile.pad,false); songOnMiss(tile);
     }
   }
   for(const tile of D.tiles) if(t>tile.tHit+1.6) scene.remove(tile.mesh);
@@ -2422,7 +2442,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r19";
+const SURUM="r20";
 function cihazId(){let id=null;try{id=localStorage.getItem("ok-cihaz");}catch(e){}
   if(!id){const h="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";id="";for(let i=0;i<6;i++)id+=h[Math.floor(Math.random()*h.length)];try{localStorage.setItem("ok-cihaz",id);}catch(e){}}
   return id;}
