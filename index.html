@@ -137,6 +137,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button id="btnKb" class="sec">Klavyeyle Dene</button>
   </div>
   <p class="note" id="menuErr" style="color:#ffb3a8"></p>
+  <p class="note" id="surumYaz" style="opacity:.55;font-size:12px;margin:2px"></p>
 </div>
 
 <div id="loading" class="overlay hidden">
@@ -2443,7 +2444,15 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r21";
+const SURUM="r22";
+// eski sürüm önbellekten açıldıysa: menüdeyken yeni sürümü bulup sayfayı bir kez yenile
+async function surumKontrol(){ try{ if(S.mode!=='menu') return;
+  const r=await fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}); if(!r.ok) return;
+  const m=(await r.text()).match(/const SURUM="([^"]+)"/); if(!m || m[1]===SURUM) return;
+  const k='ok-yenile-'+m[1]; if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1');
+  if(S.mode==='menu') location.reload(); }catch(e){} }
+setTimeout(surumKontrol, 3000); setInterval(surumKontrol, 5*60*1000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) surumKontrol(); });
 function cihazId(){let id=null;try{id=localStorage.getItem("ok-cihaz");}catch(e){}
   if(!id){const h="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";id="";for(let i=0;i<6;i++)id+=h[Math.floor(Math.random()*h.length)];try{localStorage.setItem("ok-cihaz",id);}catch(e){}}
   return id;}
@@ -2611,7 +2620,7 @@ $('ytUrl').addEventListener('keydown',e=>{ e.stopPropagation(); if(e.key==='Ente
 $('btnYtDel').onclick=()=>{ ytSetAll(null); $('menuErr').textContent=''; updSongRow(); };
 $('btnLvSong').onclick=()=>{ audioInit(); pickFor='ortak'; $('songFile').click(); };
 await setTheme(themeId); updSongRow();
-kayit('açılış');
+kayit('açılış'); try{ $('surumYaz').textContent='Sürüm '+SURUM; }catch(e){}
 updMusicBtn();
 if(IS_TOUCH){ $('btnKb').textContent='Dokunarak Dene'; $('menuTip').textContent='Telefonu yan çevirip bir yere dayayın, 2-3 adım geri çekilin. Dokunarak modda: kaydırarak şerit değiştir, yukarı zıpla, aşağı eğil.'; }
 resetGame();
