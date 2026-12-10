@@ -2169,7 +2169,7 @@ function update(dt){
       if(!S.calibOkSince) S.calibOkSince=t;
       if(t-S.calibOkSince>1.6){
         forEachPlayer(p=>{ const c=body.cur; body.base={hipY:c.hipY, shY:c.shY, torso:c.torso, shW:c.shW, hipX:c.hipX, ankY:c.la?Math.max(c.la.y,c.ra.y):undefined}; body.lane=0; });
-        if(isDance() || isWall() || !useReal() || useBackView()) startCountdown(); else startTurn();
+        startCountdown(); // arkanı dön adımı yok: gerçek görüntüde oyuncu kameradaki canlı görüntüsüyle koşar
       }
     } else S.calibOkSince=0;
     return;
@@ -2459,7 +2459,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r23";
+const SURUM="r24";
 // eski sürüm önbellekten açıldıysa: menüdeyken yeni sürümü bulup sayfayı bir kez yenile
 async function surumKontrol(){ try{ if(S.mode!=='menu') return;
   const r=await fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}); if(!r.ok) return;
