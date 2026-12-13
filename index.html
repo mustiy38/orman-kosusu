@@ -74,6 +74,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 <canvas id="hud"></canvas>
 <canvas id="cam" width="320" height="180" class="hidden"></canvas>
 <canvas id="fruitC" class="hidden" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:6;touch-action:none"></canvas>
+<div id="frSpeed" class="hidden" style="position:fixed;right:10px;top:50%;transform:translateY(-45%);z-index:8;display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(10,40,30,.55);border-radius:22px;padding:10px 6px;color:#fff;font:700 14px system-ui,sans-serif;touch-action:none"><span style="font-size:22px">🐇</span><input id="frSpeedIn" type="range" min="40" max="160" step="10" value="100" aria-label="Hız" style="writing-mode:vertical-lr;direction:rtl;height:min(42vh,240px);width:34px;accent-color:#ffd34d;touch-action:none"><span style="font-size:22px">🐢</span><span id="frSpeedTx">Hız 1.0</span></div>
 <video id="video" playsinline muted></video>
 <div id="cornerBtns" style="position:fixed;right:16px;top:12px;z-index:20;display:flex;gap:8px">
   <button id="btnFull" class="sec" style="font-size:16px;padding:8px 18px;margin:0">Tam ekran</button>
@@ -2466,7 +2467,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r28";
+const SURUM="r29";
 // eski sürüm önbellekten açıldıysa: menüdeyken yeni sürümü bulup sayfayı bir kez yenile
 async function surumKontrol(){ try{ if(S.mode!=='menu') return;
   const r=await fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}); if(!r.ok) return;
@@ -2651,6 +2652,8 @@ function numWave(W,H,lv){ const cnt=lv===1?2:3, fall=[5.2,4.3,3.5][lv-1], size=c
   nums.forEach((n,i)=>{ const x=c0-span/2+span*(cnt===1?0.5:i/(cnt-1)); FR.items.push({num:n, e:null, tr:VTR(n), en:VEN(n), bad:n!==FR.target, x, y:-0.12-Math.random()*0.08, vy:1.25/fall, sway:0.012, ph:Math.random()*6, rot:0.12, size, eaten:0}); });
   FR.newT=false; sayEn(VEN(FR.target).toLowerCase()); }
 const FR_SEC=90;
+try{ FR.speed=(+localStorage.getItem('ormanKosusuHiz')||100)/100; }catch(e){ FR.speed=1; }
+if(!(FR.speed>=0.4&&FR.speed<=1.6)) FR.speed=1;
 const FR_FOOD=[['🍎','Elma','APPLE'],['🍌','Muz','BANANA'],['🍇','Üzüm','GRAPES'],['🍓','Çilek','STRAWBERRY'],['🍉','Karpuz','WATERMELON'],
   ['🍊','Portakal','ORANGE'],['🍐','Armut','PEAR'],['🍒','Kiraz','CHERRIES'],['🍑','Şeftali','PEACH'],['🍍','Ananas','PINEAPPLE'],
   ['🥝','Kivi','KIWI'],['🥭','Mango','MANGO'],['🍋','Limon','LEMON'],['🥥','Hindistan cevizi','COCONUT']];
@@ -2683,13 +2686,13 @@ async function fruitStart(kb){
   audioInit(); keepAwake(); FR.kb=kb; S.keyboard=kb; $('menuErr').textContent='';
   if(!kb){ try{ show('loading'); $('loadMsg').textContent='Kamera açılıyor. Tarayıcı izin isterse "İzin ver" seçeneğine tıklayın.'; await frCamera(); }
     catch(e){ console.error(e); show('menu'); $('menuErr').textContent='Kamera ya da yüz algılama açılamadı. Kamera iznini ve internet bağlantısını kontrol edin. ('+(e.message||e)+')'; return; } }
-  show(null); frC.classList.remove('hidden'); $('btnHome').classList.remove('hidden');
+  show(null); frC.classList.remove('hidden'); $('btnHome').classList.remove('hidden'); $('frSpeed').classList.remove('hidden'); frSpeedShow();
   Object.assign(FR,{on:true, items:[], pops:[], score:0, playT:0, state:'count', t0:now(), lastT:now(), next:0, seenAt:now(), spoke:0, lastVT:-1, lv:0, label:null, target:0,
     st:{food:0, miss:0, badAte:0, badAvoid:0, plus:0, minus:0}});
   if(isQuiz()) numNewTarget();
   FR.mouth.seen=kb; kayit('oyun başladı'); }
-function fruitStop(){ FR.on=false; FR.state='off'; frC.classList.add('hidden'); try{ speechSynthesis.cancel(); }catch(e){} }
-function frEnd(){ FR.state='over'; FR.on=false; frC.classList.add('hidden');
+function fruitStop(){ FR.on=false; FR.state='off'; frC.classList.add('hidden'); $('frSpeed').classList.add('hidden'); try{ speechSynthesis.cancel(); }catch(e){} }
+function frEnd(){ FR.state='over'; FR.on=false; frC.classList.add('hidden'); $('frSpeed').classList.add('hidden');
   const num=isQuiz(), bk={num:'bestN',cls:'bestC'}[FR.kind]||'best'; if(FR.score>(FR[bk]||0)){ FR[bk]=FR.score; try{ localStorage.setItem({num:'ormanKosusuSayiBest',cls:'ormanKosusuSinifBest'}[FR.kind]||'ormanKosusuMeyveBest',FR[bk]); }catch(e){} }
   kayit('oyun bitti', FR.score); const s=FR.st;
   $('bigScore').textContent=FR.score; $('bestLine').textContent='En iyi puan: '+FR[bk];
@@ -2754,12 +2757,12 @@ function fruitFrame(){
     else {
       FR.playT+=dt; const lv=FR.playT<30?1:FR.playT<60?2:3;
       if(lv!==FR.lv){ if(FR.lv) say(lv===2?'Meyveler hızlanıyor':'Daha da hızlı!',true); FR.lv=lv; }
-      FR.next-=dt; const live=FR.items.filter(i=>!i.eaten).length;
+      FR.next-=dt*FR.speed; const live=FR.items.filter(i=>!i.eaten).length;
       if(isQuiz()){ if(FR.next<=0 && live===0){ numWave(W,H,lv); FR.next=0.8; } }
       else if(FR.next<=0 && live<(lv===3?2:1)){ frSpawn(W,H,lv); FR.next=[1.6,1.2,0.9][lv-1]; }
       for(const it of FR.items){
         if(it.eaten){ it.eaten+=dt; continue; }
-        it.y+=it.vy*dt; it.ph+=dt*2.2; const ix=(it.x+Math.sin(it.ph)*it.sway)*W, iy=it.y*H;
+        it.y+=it.vy*dt*FR.speed; it.ph+=dt*2.2*FR.speed; const ix=(it.x+Math.sin(it.ph)*it.sway)*W, iy=it.y*H;
         const d=Math.hypot(ix-m.x*W, iy-m.y*H), reach=Math.max(m.w*0.75, it.size*0.45);
         if(m.open && d<reach){ it.eaten=0.001; it.ex=ix; it.ey=iy;
           if(isQuiz()){
@@ -2797,6 +2800,11 @@ function fruitFrame(){
 }
 function frText(g,txt,x,y,size,col,align='center'){ g.font=`900 ${Math.round(size)}px system-ui,"Segoe UI",Roboto,sans-serif`; g.textAlign=align; g.textBaseline='middle';
   g.lineJoin='round'; g.lineWidth=Math.max(3,size*0.16); g.strokeStyle='rgba(0,0,0,.65)'; g.strokeText(txt,x,y); g.fillStyle=col; g.fillText(txt,x,y); }
+// sağdaki hız sürgüsü: 0.4 (yavaş) - 1.6 (hızlı), telefonda kalır
+function frSpeedShow(){ $('frSpeedIn').value=Math.round(FR.speed*100); $('frSpeedTx').textContent='Hız '+FR.speed.toFixed(1); }
+$('frSpeedIn').addEventListener('input',e=>{ FR.speed=(+e.target.value)/100; $('frSpeedTx').textContent='Hız '+FR.speed.toFixed(1); try{ localStorage.setItem('ormanKosusuHiz',e.target.value); }catch(er){} });
+$('frSpeedIn').addEventListener('change',()=>{ sfx.tick(); $('frSpeedIn').blur(); });
+['pointerdown','pointermove'].forEach(ev=>$('frSpeed').addEventListener(ev,e=>e.stopPropagation()));
 // dokunarak / klavyeyle deneme: parmağın ya da farenin olduğu yer ağız, basılıyken ağız açık
 frC.addEventListener('pointerdown',e=>{ FR.ptrDown=true; FR.ptr={x:e.clientX/innerWidth, y:e.clientY/innerHeight}; });
 frC.addEventListener('pointermove',e=>{ if(FR.kb && (FR.ptrDown || e.pointerType==='mouse')) FR.ptr={x:e.clientX/innerWidth, y:e.clientY/innerHeight}; });
