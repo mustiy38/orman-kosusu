@@ -73,6 +73,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
 <canvas id="gl"></canvas>
 <canvas id="hud"></canvas>
 <canvas id="cam" width="320" height="180" class="hidden"></canvas>
+<canvas id="fruitC" class="hidden" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:6;touch-action:none"></canvas>
 <video id="video" playsinline muted></video>
 <div id="cornerBtns" style="position:fixed;right:16px;top:12px;z-index:20;display:flex;gap:8px">
   <button id="btnFull" class="sec" style="font-size:16px;padding:8px 18px;margin:0">Tam ekran</button>
@@ -101,6 +102,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero scn" data-scn="dance3"><i style="background:linear-gradient(90deg,#ff2f78,#3d6bff)"></i>Dans Zor</button>
     <button class="hero scn" data-scn="neon" style="display:none"><i style="background:linear-gradient(135deg,#ff2f78 0 45%,#111 45% 55%,#3d6bff 55%)"></i>Neon Dans</button>
     <button class="hero scn" data-scn="wall"><i style="background:radial-gradient(circle,#fff 0 8%,#ff3f7a 9% 40%,#3d6bff 41%)"></i>Poz Duvarı</button>
+    <button class="hero scn" data-scn="fruit"><i style="background:radial-gradient(circle at 40% 35%,#ffd0d0 0 12%,#ff3b3b 13% 55%,#3fae3a 56%)"></i>Meyve Ye</button>
   </div>
   <div id="songRow" class="hidden"><span>Şarkı:</span>
     <button class="hero sng" data-sng="neon" style="display:none">Neon Koşu</button>
@@ -422,8 +424,9 @@ async function widestView(stream){
 }
 async function initCam(){
   $('loadMsg').textContent = 'Kamera açılıyor. Tarayıcı izin isterse "İzin ver" seçeneğine tıklayın.';
-  const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:960},facingMode:'user',frameRate:{ideal:30}},audio:false});
-  await widestView(stream);
+  const old=video.srcObject && video.srcObject.active ? video.srcObject : null;
+  const stream = old || await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:960},facingMode:'user',frameRate:{ideal:30}},audio:false});
+  if(!old) await widestView(stream);
   video.srcObject = stream; await video.play();
   $('loadMsg').textContent = 'Hareket algılama yükleniyor (ilk açılışta birkaç saniye sürebilir)...';
   try{ await startWorker(); landmarker='worker'; return; }
@@ -1372,6 +1375,7 @@ async function setTheme(id){
   const def=THEMES.find(t=>t.id===id)||THEMES[0];
   themeId=def.id; try{ localStorage.setItem('ormanKosusuSahne',def.id); }catch(e){}
   document.querySelectorAll('.scn').forEach(b=>b.classList.toggle('sel', b.dataset.scn===def.id));
+  if(FR.sel) frMark();
   if(!builtThemes[def.id]){
     if(def.heavy){ loadPct=0; assetsReady=(async()=>{ builtThemes[def.id]=await def.build(); loadPct=100; })(); await assetsReady; }
     else builtThemes[def.id]=await def.build();
@@ -2121,6 +2125,7 @@ hud.addEventListener('touchend', e=>{
 // ================== DÖNGÜ ==================
 let lastT = now();
 function loop(){
+  if(FR.on){ fruitFrame(); requestAnimationFrame(loop); return; }
   const t=now(); const rawDt=t-lastT; const dt=Math.min(0.05, rawDt); lastT=t; S.t=t; qualityMonitor(rawDt);
   if(!S.keyboard) detect();
   else {
@@ -2459,7 +2464,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r24";
+const SURUM="r25";
 // eski sürüm önbellekten açıldıysa: menüdeyken yeni sürümü bulup sayfayı bir kez yenile
 async function surumKontrol(){ try{ if(S.mode!=='menu') return;
   const r=await fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}); if(!r.ok) return;
@@ -2523,7 +2528,7 @@ async function kayit(olay, puan){
     if(location.protocol==="file:") return;
     const b=new URLSearchParams();
     b.append(FORM_F.cihaz,cihazId()); b.append(FORM_F.olay,olay);
-    const th=THEMES.find(t=>t.id===themeId); b.append(FORM_F.sahne,th?th.name:themeId);
+    const th=THEMES.find(t=>t.id===themeId); b.append(FORM_F.sahne,FR.sel?'Meyve Ye':(th?th.name:themeId));
     b.append(FORM_F.ayar,oyunAyari());
     if(puan!==undefined) b.append(FORM_F.puan,String(puan));
     b.append(FORM_F.bilgi,(await telefonBilgisi())+" · "+SURUM+(olay==='oyun bitti' && PST.fps && !S.keyboard ? " · algılama "+PST.fps.toFixed(1)+" kare/sn, "+Math.round(PST.lat)+" ms" : ""));
@@ -2562,29 +2567,173 @@ async function waitAssets(){ if(loadPct<100){ show('loading'); $('loadMsg').text
   if(isDance() && !songsDone){ show('loading'); $('loadMsg').textContent='Şarkılar hazırlanıyor...'; await songsReady; } }
 $('loadLine').textContent='';
 
+
+// ================= MEYVE YE: yukarıdan düşen meyveleri ağzınla ye (yüz algılama) =================
+var FR={sel:false, on:false, kb:false, fl:null, items:[], pops:[], score:0, best:0, t0:0, playT:0, lastT:0, state:'off', next:0, seenAt:0,
+  mouth:{x:.5,y:.6,open:false,w:60, seen:false}, st:null, lastVT:-1, ptr:null, ptrDown:false, keys:{}, spoke:0};
+try{ FR.best=+localStorage.getItem('ormanKosusuMeyveBest')||0; FR.sel=localStorage.getItem('ormanKosusuMeyve')==='1'; }catch(e){}
+const FR_SEC=90;
+const FR_FOOD=[['🍎','Elma','APPLE'],['🍌','Muz','BANANA'],['🍇','Üzüm','GRAPES'],['🍓','Çilek','STRAWBERRY'],['🍉','Karpuz','WATERMELON'],
+  ['🍊','Portakal','ORANGE'],['🍐','Armut','PEAR'],['🍒','Kiraz','CHERRIES'],['🍑','Şeftali','PEACH'],['🍍','Ananas','PINEAPPLE'],
+  ['🥝','Kivi','KIWI'],['🥭','Mango','MANGO'],['🍋','Limon','LEMON'],['🥥','Hindistan cevizi','COCONUT']];
+const FR_BAD=[['👟','Ayakkabı','SHOE'],['🧦','Çorap','SOCKS'],['🧱','Tuğla','BRICK'],['🔨','Çekiç','HAMMER'],['🧸','Oyuncak ayı','TEDDY BEAR']];
+const frC=$('fruitC'), frX=frC.getContext('2d'), frSpr={};
+function frSprite(e){ if(frSpr[e]) return frSpr[e]; const c=document.createElement('canvas'); c.width=c.height=160; const g=c.getContext('2d');
+  g.font='128px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Android Emoji",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(e,80,88);
+  // cihazda bu emoji yoksa (boş çizildiyse) yedek: renkli daire
+  let px=0; try{ const d=g.getImageData(0,0,160,160).data; for(let i=3;i<d.length;i+=16) if(d[i]>20) px++; }catch(er){ px=999; }
+  if(px<40){ g.clearRect(0,0,160,160); g.fillStyle='#ff6b6b'; g.beginPath(); g.arc(80,84,56,0,7); g.fill(); }
+  return frSpr[e]=c; }
+function sayEn(txt){ try{ if(!('speechSynthesis' in window)) return; const u=new SpeechSynthesisUtterance(txt); u.lang='en-US';
+  const v=speechSynthesis.getVoices().find(v=>v.lang && v.lang.toLowerCase().startsWith('en')); if(v) u.voice=v; u.rate=0.95; u.pitch=1.1; speechSynthesis.speak(u); }catch(e){} }
+function frSayItem(it){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(it.tr); u.lang='tr-TR';
+  const v=speechSynthesis.getVoices().find(v=>v.lang && v.lang.toLowerCase().startsWith('tr')); if(v) u.voice=v; u.rate=1.05; u.pitch=1.15; speechSynthesis.speak(u); sayEn(it.en.toLowerCase()); }catch(e){} }
+async function frCamera(){
+  if(!(video.srcObject && video.srcObject.active)){
+    const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:960},facingMode:'user',frameRate:{ideal:30}},audio:false});
+    video.srcObject=stream; }
+  if(video.paused) await video.play();
+  if(FR.fl) return;
+  $('loadMsg').textContent='Yüz algılama yükleniyor (ilk açılışta birkaç saniye sürebilir)...';
+  const vision = await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/vision_bundle.mjs`);
+  const fileset = await vision.FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/wasm`);
+  const o=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate:d},
+    runningMode:'VIDEO', numFaces:1, outputFaceBlendshapes:true, minFaceDetectionConfidence:0.5, minFacePresenceConfidence:0.5, minTrackingConfidence:0.5});
+  try{ FR.fl=await vision.FaceLandmarker.createFromOptions(fileset,o('GPU')); }catch(e){ FR.fl=await vision.FaceLandmarker.createFromOptions(fileset,o('CPU')); } }
+function frMark(){ document.querySelectorAll('.scn').forEach(b=>b.classList.toggle('sel', FR.sel ? b.dataset.scn==='fruit' : b.dataset.scn===themeId)); }
+async function fruitStart(kb){
+  audioInit(); keepAwake(); FR.kb=kb; S.keyboard=kb; $('menuErr').textContent='';
+  if(!kb){ try{ show('loading'); $('loadMsg').textContent='Kamera açılıyor. Tarayıcı izin isterse "İzin ver" seçeneğine tıklayın.'; await frCamera(); }
+    catch(e){ console.error(e); show('menu'); $('menuErr').textContent='Kamera ya da yüz algılama açılamadı. Kamera iznini ve internet bağlantısını kontrol edin. ('+(e.message||e)+')'; return; } }
+  show(null); frC.classList.remove('hidden'); $('btnHome').classList.remove('hidden');
+  Object.assign(FR,{on:true, items:[], pops:[], score:0, playT:0, state:'count', t0:now(), lastT:now(), next:0, seenAt:now(), spoke:0, lastVT:-1,
+    st:{food:0, miss:0, badAte:0, badAvoid:0, plus:0, minus:0}});
+  FR.mouth.seen=kb; kayit('oyun başladı'); }
+function fruitStop(){ FR.on=false; FR.state='off'; frC.classList.add('hidden'); try{ speechSynthesis.cancel(); }catch(e){} }
+function frEnd(){ FR.state='over'; FR.on=false; frC.classList.add('hidden');
+  if(FR.score>FR.best){ FR.best=FR.score; try{ localStorage.setItem('ormanKosusuMeyveBest',FR.best); }catch(e){} }
+  kayit('oyun bitti', FR.score); const s=FR.st;
+  $('bigScore').textContent=FR.score; $('bestLine').textContent='En iyi puan: '+FR.best;
+  $('report').innerHTML=`<thead><tr><th>Ne oldu</th><th>Sayı</th><th>Puan</th></tr></thead><tbody>
+    <tr><td>Yenen meyve</td><td>${s.food}</td><td>+${s.food*10}</td></tr>
+    <tr><td>Kaçan meyve</td><td class="${s.miss?'neg':''}">${s.miss}</td><td class="${s.miss?'neg':''}">${-s.miss*2}</td></tr>
+    <tr><td>Yenmeyecek şeyden kaçınma</td><td>${s.badAvoid}</td><td>+${s.badAvoid*3}</td></tr>
+    <tr><td>Yenmeyecek şeyi yeme</td><td class="${s.badAte?'neg':''}">${s.badAte}</td><td class="${s.badAte?'neg':''}">${-s.badAte*5}</td></tr></tbody>
+    <tfoot><tr><td>Toplam (kazanılan +${s.plus} / kaybedilen ${s.minus})</td><td></td><td>${FR.score}</td></tr></tfoot>`;
+  show('over'); say('Tur bitti. Puanın '+FR.score+'. Afiyet olsun!',true); sfx.good(); }
+function frPts(n, x, y, txt){ FR.score=Math.max(0,FR.score+n); if(n>0) FR.st.plus+=n; else FR.st.minus+=n; FR.pops.push({txt:(n>0?'+':'')+n+(txt?'  '+txt:''), x, y, t:now(), good:n>0}); }
+// video ekrana "cover" sığdırılır ve ayna gibi çevrilir; yüz noktaları da aynı dönüşümle ekrana taşınır
+function frMap(vw,vh,W,H){ const sc=Math.max(W/vw,H/vh); return {sc, ox:(W-vw*sc)/2, oy:(H-vh*sc)/2}; }
+function frSense(W,H){
+  if(FR.kb){ const m=FR.mouth; const sp=H*0.9*Math.min(0.05,FR.dt||0.016);
+    if(FR.keys.ArrowLeft) m.x-=sp/W*1.2; if(FR.keys.ArrowRight) m.x+=sp/W*1.2; if(FR.keys.ArrowUp) m.y-=sp/H; if(FR.keys.ArrowDown) m.y+=sp/H;
+    if(FR.ptr){ m.x=FR.ptr.x; m.y=FR.ptr.y; } m.x=clamp(m.x,0.05,0.95); m.y=clamp(m.y,0.1,0.95);
+    m.open = FR.ptrDown || !!FR.keys[' ']; m.w=Math.min(W,H)*0.12; m.seen=true; FR.seenAt=now(); return; }
+  const vw=video.videoWidth, vh=video.videoHeight; if(!vw || !FR.fl) return;
+  if(video.currentTime===FR.lastVT) return; FR.lastVT=video.currentTime;
+  let r; try{ r=FR.fl.detectForVideo(video, performance.now()); }catch(e){ return; }
+  const lm=r && r.faceLandmarks && r.faceLandmarks[0]; if(!lm){ FR.mouth.seen=false; return; }
+  const M=frMap(vw,vh,W,H), P=i=>({x:M.ox+(1-lm[i].x)*vw*M.sc, y:M.oy+lm[i].y*vh*M.sc});
+  const up=P(13), lo=P(14), l=P(61), rr=P(291), top=P(10), chin=P(152), ch1=P(234), ch2=P(454);
+  const faceH=Math.hypot(chin.x-top.x, chin.y-top.y), faceW=Math.hypot(ch2.x-ch1.x, ch2.y-ch1.y);
+  let jaw=0; try{ const bs=r.faceBlendshapes[0].categories; const j=bs.find(c=>c.categoryName==='jawOpen'); jaw=j?j.score:0; }catch(e){}
+  const gap=Math.hypot(lo.x-up.x, lo.y-up.y)/Math.max(1,faceH);
+  const m=FR.mouth; m.x=((up.x+lo.x)/2)/W; m.y=((up.y+lo.y)/2)/H; m.w=Math.max(30,Math.hypot(rr.x-l.x,rr.y-l.y)); m.fw=faceW;
+  m.open = jaw>0.28 || gap>0.065; m.seen=true; FR.seenAt=now(); }
+function frSpawn(W,H,lv){
+  const bad = FR.playT>6 && Math.random()<0.25, src=(bad?FR_BAD:FR_FOOD)[Math.floor(Math.random()*(bad?FR_BAD:FR_FOOD).length)];
+  const fall=[4.8,3.9,3.1][lv-1], size=clamp((FR.mouth.fw||Math.min(W,H)*0.3)*0.55, Math.min(W,H)*0.1, Math.min(W,H)*0.22);
+  // ağza ulaşılabilecek yerlere düşsün: ağzın son yerinin çevresi
+  const cx=clamp(FR.mouth.x + (Math.random()*2-1)*0.28, 0.12, 0.88);
+  const it={e:src[0], tr:src[1], en:src[2], bad, x:cx, y:-0.12, vy:1.25/fall, sway:(Math.random()*2-1)*0.03, ph:Math.random()*6, rot:(Math.random()*2-1)*0.5, size, born:FR.playT, eaten:0};
+  FR.items.push(it); frSayItem(it); FR.label=it; }
+function fruitFrame(){
+  const W=innerWidth, H=innerHeight, dpr=Math.min(2,devicePixelRatio||1);
+  if(frC.width!==Math.round(W*dpr) || frC.height!==Math.round(H*dpr)){ frC.width=Math.round(W*dpr); frC.height=Math.round(H*dpr); }
+  const g=frX; g.setTransform(dpr,0,0,dpr,0,0);
+  const t=now(), dt=Math.min(0.05,t-FR.lastT); FR.lastT=t; FR.dt=dt;
+  frSense(W,H);
+  // arka plan: ayna gibi kamera görüntüsü
+  g.fillStyle='#173b2c'; g.fillRect(0,0,W,H);
+  const vw=video.videoWidth, vh=video.videoHeight;
+  if(!FR.kb && vw){ const M=frMap(vw,vh,W,H); g.save(); g.translate(W,0); g.scale(-1,1); g.drawImage(video, M.ox, M.oy, vw*M.sc, vh*M.sc); g.restore(); }
+  else { const gr=g.createLinearGradient(0,0,0,H); gr.addColorStop(0,'#bfe9ff'); gr.addColorStop(1,'#e9f7d9'); g.fillStyle=gr; g.fillRect(0,0,W,H); }
+  const fs=Math.min(W,H)/18, m=FR.mouth, hidden = !FR.kb && t-FR.seenAt>1.0;
+  // geri sayım
+  if(FR.state==='count'){ const left=3-(t-FR.t0); const n=Math.ceil(left);
+    if(n!==FR.lastN){ FR.lastN=n; if(n>0){ sfx.tick(); if(n===3) say('Ağzını aç, meyveleri ye!',true); } else sfx.go(); }
+    if(left<=0){ FR.state='play'; FR.next=0.5; }
+    frText(g, n>0?String(n):'BAŞLA!', W/2, H*0.45, fs*3.2, '#ffd34d'); }
+  else if(FR.state==='play'){
+    if(hidden){ frText(g,'Yüzünü göremiyorum',W/2,H*0.42,fs*1.3,'#ffd34d'); frText(g,'Kameraya doğru bak',W/2,H*0.5,fs*0.8,'#fff'); if(t-FR.spoke>4){ FR.spoke=t; say('Yüzünü göremiyorum',true); } }
+    else {
+      FR.playT+=dt; const lv=FR.playT<30?1:FR.playT<60?2:3;
+      if(lv!==FR.lv){ if(FR.lv) say(lv===2?'Meyveler hızlanıyor':'Daha da hızlı!',true); FR.lv=lv; }
+      FR.next-=dt; const live=FR.items.filter(i=>!i.eaten).length;
+      if(FR.next<=0 && live<(lv===3?2:1)){ frSpawn(W,H,lv); FR.next=[1.6,1.2,0.9][lv-1]; }
+      for(const it of FR.items){
+        if(it.eaten){ it.eaten+=dt; continue; }
+        it.y+=it.vy*dt; it.ph+=dt*2.2; const ix=(it.x+Math.sin(it.ph)*it.sway)*W, iy=it.y*H;
+        const d=Math.hypot(ix-m.x*W, iy-m.y*H), reach=Math.max(m.w*0.75, it.size*0.45);
+        if(m.open && d<reach){ it.eaten=0.001; it.ex=ix; it.ey=iy;
+          if(it.bad){ FR.st.badAte++; frPts(-5, ix, iy, 'Iyy!'); sfx.bad(); say('Iyy! '+it.tr+' yenmez',true); }
+          else { FR.st.food++; frPts(10, ix, iy, ''); sfx.coin(); sfx.good(); if(FR.st.food%3===1) say(['Afiyet olsun','Hamm!','Çok lezzetli','Süper'][Math.floor(Math.random()*4)],true); } }
+        else if(it.y>1.12){ it.gone=true;
+          if(it.bad){ FR.st.badAvoid++; frPts(3, ix, H*0.9, 'Aferin'); }
+          else { FR.st.miss++; FR.score=Math.max(0,FR.score-2); FR.st.minus-=2; } } }
+      FR.items=FR.items.filter(i=>!i.gone && i.eaten<0.35);
+      if(FR.playT>=FR_SEC && !FR.items.some(i=>!i.eaten)){ frEnd(); return; } } }
+  // düşen şeyler
+  for(const it of FR.items){ const sp=frSprite(it.e); let ix=(it.x+Math.sin(it.ph)*it.sway)*W, iy=it.y*H, sz=it.size, a=1;
+    if(it.eaten){ const k=Math.min(1,it.eaten/0.3); ix=it.ex+(m.x*W-it.ex)*k; iy=it.ey+(m.y*H-it.ey)*k; sz*=1-k*0.85; a=1-k*0.6; }
+    g.save(); g.globalAlpha=a; g.translate(ix,iy); g.rotate(it.rot*Math.sin(it.ph*0.7)); g.drawImage(sp,-sz/2,-sz/2,sz,sz); g.restore(); }
+  // ağız göstergesi
+  if(m.seen && !hidden){ g.lineWidth=Math.max(3,fs*0.18); g.strokeStyle=m.open?'rgba(125,255,138,.9)':'rgba(255,255,255,.55)';
+    g.beginPath(); g.ellipse(m.x*W, m.y*H, m.w*0.65, m.w*(m.open?0.55:0.3), 0, 0, 7); g.stroke(); }
+  // ad: Türkçe ve İngilizce
+  const L=FR.label; if(L && FR.state==='play' && !hidden){ frText(g, L.tr.toLocaleUpperCase('tr-TR'), W/2, H*0.80, fs*1.9, L.bad?'#ff9a8a':'#ffe14d'); frText(g, L.en, W/2, H*0.80+fs*2.0, fs*1.3, '#ffffff'); }
+  // puanlar
+  FR.pops=FR.pops.filter(p=>t-p.t<1.1); for(const p of FR.pops){ const k=(t-p.t)/1.1; g.globalAlpha=1-k; frText(g,p.txt,p.x,p.y-k*H*0.08,fs*1.2,p.good?'#7dff8a':'#ffb0a3'); g.globalAlpha=1; }
+  // üst bilgi
+  const hy=(H>W?76:0)+fs*1.3; // dik ekranda üstteki tuşların altına
+  frText(g,'Puan: '+FR.score, fs*0.8, hy, fs*1.1, '#fff', 'left');
+  const left=Math.max(0,Math.ceil(FR_SEC-FR.playT)); frText(g, Math.floor(left/60)+':'+String(left%60).padStart(2,'0'), H>W?W-fs*0.8:W/2, hy, fs*1.1, '#fff', H>W?'right':'center');
+}
+function frText(g,txt,x,y,size,col,align='center'){ g.font=`900 ${Math.round(size)}px system-ui,"Segoe UI",Roboto,sans-serif`; g.textAlign=align; g.textBaseline='middle';
+  g.lineJoin='round'; g.lineWidth=Math.max(3,size*0.16); g.strokeStyle='rgba(0,0,0,.65)'; g.strokeText(txt,x,y); g.fillStyle=col; g.fillText(txt,x,y); }
+// dokunarak / klavyeyle deneme: parmağın ya da farenin olduğu yer ağız, basılıyken ağız açık
+frC.addEventListener('pointerdown',e=>{ FR.ptrDown=true; FR.ptr={x:e.clientX/innerWidth, y:e.clientY/innerHeight}; });
+frC.addEventListener('pointermove',e=>{ if(FR.kb && (FR.ptrDown || e.pointerType==='mouse')) FR.ptr={x:e.clientX/innerWidth, y:e.clientY/innerHeight}; });
+addEventListener('pointerup',()=>{ FR.ptrDown=false; }); addEventListener('pointercancel',()=>{ FR.ptrDown=false; });
+addEventListener('keydown',e=>{ if(FR.on){ FR.keys[e.key]=true; if(e.key===' '||e.key.startsWith('Arrow')) e.preventDefault(); } }, true);
+addEventListener('keyup',e=>{ FR.keys[e.key]=false; }, true);
 $('btnCam').onclick = async ()=>{
+  if(FR.sel){ fruitStart(false); return; }
   audioInit(); YT.failed=null; ytPrime(); S.keyboard=false; $('menuErr').textContent='';
   keepAwake();
   try{ await waitAssets(); show('loading'); if(!landmarker) await initCam(); startCalib(); }
   catch(e){ console.error(e); show('menu'); $('menuErr').textContent='Kamera ya da hareket algılama açılamadı. Kamera iznini ve internet bağlantısını kontrol edin. ('+(e.message||e)+')'; }
 };
-$('btnKb').onclick = async ()=>{ audioInit(); YT.failed=null; ytPrime(); keepAwake(); await waitAssets(); S.keyboard=true; show(null); resetGame(); body.base={}; body.lane=0; startCountdown(); };
-$('btnAgain').onclick = ()=>{ audioInit(); YT.failed=null; ytPrime(); if(S.keyboard){ resetGame(); startCountdown(); } else startCalib(); };
-$('btnMenu').onclick = ()=>{ songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); S.mode='menu'; show('menu'); };
+$('btnKb').onclick = async ()=>{ if(FR.sel){ fruitStart(true); return; } audioInit(); YT.failed=null; ytPrime(); keepAwake(); await waitAssets(); S.keyboard=true; show(null); resetGame(); body.base={}; body.lane=0; startCountdown(); };
+$('btnAgain').onclick = ()=>{ if(FR.state==='over'){ fruitStart(FR.kb); return; } audioInit(); YT.failed=null; ytPrime(); if(S.keyboard){ resetGame(); startCountdown(); } else startCalib(); };
+$('btnMenu').onclick = ()=>{ if(FR.state!=='off'){ fruitStop(); frMark(); show('menu'); return; } songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); S.mode='menu'; show('menu'); };
 $('btnFull').onclick = (e)=>{ e.stopPropagation(); audioInit(); toggleFullscreen(); $('btnFull').blur(); };
 $('btnHome').onclick = ()=>{ audioInit(); goHome(); $('btnHome').blur(); };
-function goHome(){ songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); if(typeof danceReset==='function' && isDance()) danceReset(); if(isWall()) wallReset(); S.mode='menu'; S.manualPause=false; show('menu'); try{ speechSynthesis.cancel(); }catch(e){} }
+function goHome(){ if(FR.state!=='off'){ fruitStop(); show('menu'); frMark(); return; } songStop(); if(AC && AC.state==='suspended') AC.resume(); clearObjs(); if(typeof danceReset==='function' && isDance()) danceReset(); if(isWall()) wallReset(); S.mode='menu'; S.manualPause=false; show('menu'); try{ speechSynthesis.cancel(); }catch(e){} }
 $('btnMusic').onclick = ()=>{ audioInit(); musicToggle(); $('btnMusic').blur(); };
 window.__PST=()=>PST; window.__dbg={S,spawnObstacle,buildMesh,body}; window.__D=D; window.__songTime=songTime; window.__YT=YT; window.__SNG=SNG; window.__YR=YR;
 document.querySelectorAll('.hero[data-hero]').forEach(b=>b.onclick=()=>{ setHero(b.dataset.hero); audioInit(); say(b.dataset.hero==='girl'?'Kız oyuncu seçildi':'Erkek oyuncu seçildi',true); });
 setHero(heroKind);
+setTimeout(()=>{ if(FR.sel){ frMark(); $('songRow').classList.add('hidden'); } }, 800);
 function setNP(n){ NP=n; try{ localStorage.setItem('ormanKosusuNP',String(n)); }catch(e){} document.querySelectorAll('.np').forEach(b=>b.classList.toggle('sel', +b.dataset.np===n)); }
 document.querySelectorAll('.np').forEach(b=>b.onclick=()=>{ setNP(+b.dataset.np); audioInit(); say(+b.dataset.np===2?'İki oyuncu':'Tek oyuncu',true); });
 setNP(NP);
 function setAV(m){ avatarMode=m; try{ localStorage.setItem('ormanKosusuGorunum',m); }catch(e){} document.querySelectorAll('.av').forEach(b=>b.classList.toggle('sel', b.dataset.av===m)); }
 document.querySelectorAll('.av').forEach(b=>b.onclick=()=>{ setAV(b.dataset.av); audioInit(); say(b.dataset.av==='3d'?'3D karakter':'Gerçek görüntü',true); });
 setAV(avatarMode);
-document.querySelectorAll('.scn').forEach(b=>b.onclick=async ()=>{ audioInit(); const id=b.dataset.scn; const def=THEMES.find(t=>t.id===id); if(def.heavy && !builtThemes[id]){ show('loading'); $('loadMsg').textContent='Gerçekçi orman yükleniyor... (güçlü cihaz önerilir)'; } await setTheme(id); updSongRow(); show('menu'); say(def.name,true); });
+document.querySelectorAll('.scn').forEach(b=>b.onclick=async ()=>{ audioInit(); const id=b.dataset.scn;
+  if(id==='fruit'){ FR.sel=true; try{ localStorage.setItem('ormanKosusuMeyve','1'); }catch(e){} frMark(); $('songRow').classList.add('hidden'); say('Meyve Ye. Ağzını açıp düşen meyveleri ye',true); return; }
+  FR.sel=false; try{ localStorage.setItem('ormanKosusuMeyve','0'); }catch(e){} const def=THEMES.find(t=>t.id===id); if(def.heavy && !builtThemes[id]){ show('loading'); $('loadMsg').textContent='Gerçekçi orman yükleniyor... (güçlü cihaz önerilir)'; } await setTheme(id); updSongRow(); show('menu'); say(def.name,true); });
 function setSong(id){ songChoice=id; try{ localStorage.setItem('ormanKosusuSarki',id); }catch(e){} document.querySelectorAll('.sng').forEach(b=>b.classList.toggle('sel', b.dataset.sng===id)); }
 let pickFor='own';
 function usrBtn(id){ const sg=USR[id]; if(id==='jbl') $('btnJbl').textContent = sg ? 'JBL ('+sg.bpm+' BPM)' : 'JBL (dosyayı seç…)'; else $('btnOwn').textContent = sg ? 'Kendi şarkım: '+sg.name.slice(0,22)+' ('+sg.bpm+' BPM)' : 'Kendi şarkım…'; }
