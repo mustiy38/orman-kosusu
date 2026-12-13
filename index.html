@@ -2465,7 +2465,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r26";
+const SURUM="r27";
 // eski sürüm önbellekten açıldıysa: menüdeyken yeni sürümü bulup sayfayı bir kez yenile
 async function surumKontrol(){ try{ if(S.mode!=='menu') return;
   const r=await fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}); if(!r.ok) return;
@@ -2586,7 +2586,7 @@ function numWave(W,H,lv){ const cnt=lv===1?2:3, fall=[5.2,4.3,3.5][lv-1], size=c
   const set=new Set([FR.target]); while(set.size<cnt){ const near=Math.random()<0.5; let k=near? FR.target+(Math.random()<0.5?-1:1)*(1+Math.floor(Math.random()*3)) : 1+Math.floor(Math.random()*20); if(k>=1&&k<=20) set.add(k); }
   const nums=[...set].sort(()=>Math.random()-0.5), span=Math.min(0.7, 0.24*cnt), c0=clamp(FR.mouth.x,0.15+span/2,0.85-span/2);
   nums.forEach((n,i)=>{ const x=c0-span/2+span*(cnt===1?0.5:i/(cnt-1)); FR.items.push({num:n, e:null, tr:NUM_TR[n], en:NUM_EN[n], bad:n!==FR.target, x, y:-0.12-Math.random()*0.08, vy:1.25/fall, sway:0.012, ph:Math.random()*6, rot:0.12, size, eaten:0}); });
-  FR.newT=false; sayEn('Eat '+NUM_EN[FR.target].toLowerCase()+'!'); }
+  FR.newT=false; sayEn(NUM_EN[FR.target].toLowerCase()); }
 const FR_SEC=90;
 const FR_FOOD=[['🍎','Elma','APPLE'],['🍌','Muz','BANANA'],['🍇','Üzüm','GRAPES'],['🍓','Çilek','STRAWBERRY'],['🍉','Karpuz','WATERMELON'],
   ['🍊','Portakal','ORANGE'],['🍐','Armut','PEAR'],['🍒','Kiraz','CHERRIES'],['🍑','Şeftali','PEACH'],['🍍','Ananas','PINEAPPLE'],
@@ -2723,7 +2723,7 @@ function fruitFrame(){
   // ad: Türkçe ve İngilizce
   if(FR.kind==='num' && FR.state==='play' && !hidden){ const lr=FR.learn && now()-FR.learn.t<1.6;
     if(lr){ frText(g, FR.learn.n+' = '+NUM_EN[FR.learn.n], W/2, H*0.80, fs*1.9, '#7dff8a'); frText(g, NUM_TR[FR.learn.n].toLocaleUpperCase('tr-TR'), W/2, H*0.80+fs*2.0, fs*1.2, '#fff'); }
-    else if(FR.target){ frText(g, 'EAT  '+NUM_EN[FR.target], W/2, H*0.80, fs*1.9, '#ffe14d'); frText(g, '('+NUM_TR[FR.target]+')', W/2, H*0.80+fs*2.0, fs*1.0, '#fff'); } }
+    else if(FR.target){ frText(g, NUM_EN[FR.target], W/2, H*0.80, fs*1.9, '#ffe14d'); frText(g, '('+NUM_TR[FR.target]+')', W/2, H*0.80+fs*2.0, fs*1.0, '#fff'); } }
   const L=FR.kind==='num'?null:FR.label; if(L && FR.state==='play' && !hidden){ frText(g, L.tr.toLocaleUpperCase('tr-TR'), W/2, H*0.80, fs*1.9, L.bad?'#ff9a8a':'#ffe14d'); frText(g, L.en, W/2, H*0.80+fs*2.0, fs*1.3, '#ffffff'); }
   // puanlar
   FR.pops=FR.pops.filter(p=>t-p.t<1.1); for(const p of FR.pops){ const k=(t-p.t)/1.1; g.globalAlpha=1-k; frText(g,p.txt,p.x,p.y-k*H*0.08,fs*1.2,p.good?'#7dff8a':'#ffb0a3'); g.globalAlpha=1; }
