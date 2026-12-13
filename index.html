@@ -103,6 +103,7 @@ tfoot td{background:#0D4D42;color:#fff;font-weight:700}
     <button class="hero scn" data-scn="neon" style="display:none"><i style="background:linear-gradient(135deg,#ff2f78 0 45%,#111 45% 55%,#3d6bff 55%)"></i>Neon Dans</button>
     <button class="hero scn" data-scn="wall"><i style="background:radial-gradient(circle,#fff 0 8%,#ff3f7a 9% 40%,#3d6bff 41%)"></i>Poz Duvarı</button>
     <button class="hero scn" data-scn="fruit"><i style="background:radial-gradient(circle at 40% 35%,#ffd0d0 0 12%,#ff3b3b 13% 55%,#3fae3a 56%)"></i>Meyve Ye</button>
+    <button class="hero scn" data-scn="numbers"><i style="background:conic-gradient(#ff5a5a,#ffd23f,#3ec46d,#2bb3ff,#c45bff,#ff5a5a)"></i>Sayı Ye (1-20)</button>
   </div>
   <div id="songRow" class="hidden"><span>Şarkı:</span>
     <button class="hero sng" data-sng="neon" style="display:none">Neon Koşu</button>
@@ -2464,7 +2465,7 @@ function drawCalib(){
 // ================== GİRİŞ KAYDI (Google Formu) ==================
 const FORM_URL="https://docs.google.com/forms/d/e/1FAIpQLSeE3mQ0bpu71vVeP0gu40FpCloE9Sd_w3MfKthlVE7ban8f9A/formResponse";
 const FORM_F={cihaz:"entry.1688099077",olay:"entry.1648962606",sahne:"entry.2124007645",ayar:"entry.670052606",puan:"entry.1360818185",bilgi:"entry.392660289"};
-const SURUM="r25";
+const SURUM="r26";
 // eski sürüm önbellekten açıldıysa: menüdeyken yeni sürümü bulup sayfayı bir kez yenile
 async function surumKontrol(){ try{ if(S.mode!=='menu') return;
   const r=await fetch(location.pathname+'?v='+Date.now(), {cache:'no-store'}); if(!r.ok) return;
@@ -2528,7 +2529,7 @@ async function kayit(olay, puan){
     if(location.protocol==="file:") return;
     const b=new URLSearchParams();
     b.append(FORM_F.cihaz,cihazId()); b.append(FORM_F.olay,olay);
-    const th=THEMES.find(t=>t.id===themeId); b.append(FORM_F.sahne,FR.sel?'Meyve Ye':(th?th.name:themeId));
+    const th=THEMES.find(t=>t.id===themeId); b.append(FORM_F.sahne,FR.sel?(FR.kind==='num'?'Sayı Ye':'Meyve Ye'):(th?th.name:themeId));
     b.append(FORM_F.ayar,oyunAyari());
     if(puan!==undefined) b.append(FORM_F.puan,String(puan));
     b.append(FORM_F.bilgi,(await telefonBilgisi())+" · "+SURUM+(olay==='oyun bitti' && PST.fps && !S.keyboard ? " · algılama "+PST.fps.toFixed(1)+" kare/sn, "+Math.round(PST.lat)+" ms" : ""));
@@ -2571,7 +2572,21 @@ $('loadLine').textContent='';
 // ================= MEYVE YE: yukarıdan düşen meyveleri ağzınla ye (yüz algılama) =================
 var FR={sel:false, on:false, kb:false, fl:null, items:[], pops:[], score:0, best:0, t0:0, playT:0, lastT:0, state:'off', next:0, seenAt:0,
   mouth:{x:.5,y:.6,open:false,w:60, seen:false}, st:null, lastVT:-1, ptr:null, ptrDown:false, keys:{}, spoke:0};
-try{ FR.best=+localStorage.getItem('ormanKosusuMeyveBest')||0; FR.sel=localStorage.getItem('ormanKosusuMeyve')==='1'; }catch(e){}
+try{ FR.best=+localStorage.getItem('ormanKosusuMeyveBest')||0; FR.bestN=+localStorage.getItem('ormanKosusuSayiBest')||0; const v=localStorage.getItem('ormanKosusuMeyve'); FR.sel=v==='1'||v==='num'; FR.kind=v==='num'?'num':'fruit'; }catch(e){}
+const NUM_EN=['','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE','TEN','ELEVEN','TWELVE','THIRTEEN','FOURTEEN','FIFTEEN','SIXTEEN','SEVENTEEN','EIGHTEEN','NINETEEN','TWENTY'];
+const NUM_TR=['','bir','iki','üç','dört','beş','altı','yedi','sekiz','dokuz','on','on bir','on iki','on üç','on dört','on beş','on altı','on yedi','on sekiz','on dokuz','yirmi'];
+const NUM_COL=['#ff5a5a','#ff9f1c','#ffd23f','#3ec46d','#2bb3ff','#6a6cff','#c45bff','#ff5fb8'];
+function numSprite(n){ const k='n'+n; if(frSpr[k]) return frSpr[k]; const c=document.createElement('canvas'); c.width=c.height=160; const g=c.getContext('2d');
+  const col=NUM_COL[n%NUM_COL.length]; const gr=g.createRadialGradient(62,58,10,80,80,74); gr.addColorStop(0,'#fff'); gr.addColorStop(0.25,col); gr.addColorStop(1,col);
+  g.fillStyle=gr; g.beginPath(); g.arc(80,80,72,0,7); g.fill(); g.lineWidth=6; g.strokeStyle='rgba(0,0,0,.25)'; g.stroke();
+  g.font='900 '+(n>9?78:96)+'px system-ui,Roboto,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.lineWidth=10; g.strokeStyle='rgba(0,0,0,.55)'; g.strokeText(String(n),80,86); g.fillStyle='#fff'; g.fillText(String(n),80,86);
+  return frSpr[k]=c; }
+function numNewTarget(){ let n; do{ n=1+Math.floor(Math.random()*20); }while(n===FR.target); FR.target=n; FR.newT=true; }
+function numWave(W,H,lv){ const cnt=lv===1?2:3, fall=[5.2,4.3,3.5][lv-1], size=clamp((FR.mouth.fw||Math.min(W,H)*0.3)*0.62, Math.min(W,H)*0.12, Math.min(W,H)*0.22);
+  const set=new Set([FR.target]); while(set.size<cnt){ const near=Math.random()<0.5; let k=near? FR.target+(Math.random()<0.5?-1:1)*(1+Math.floor(Math.random()*3)) : 1+Math.floor(Math.random()*20); if(k>=1&&k<=20) set.add(k); }
+  const nums=[...set].sort(()=>Math.random()-0.5), span=Math.min(0.7, 0.24*cnt), c0=clamp(FR.mouth.x,0.15+span/2,0.85-span/2);
+  nums.forEach((n,i)=>{ const x=c0-span/2+span*(cnt===1?0.5:i/(cnt-1)); FR.items.push({num:n, e:null, tr:NUM_TR[n], en:NUM_EN[n], bad:n!==FR.target, x, y:-0.12-Math.random()*0.08, vy:1.25/fall, sway:0.012, ph:Math.random()*6, rot:0.12, size, eaten:0}); });
+  FR.newT=false; sayEn('Eat '+NUM_EN[FR.target].toLowerCase()+'!'); }
 const FR_SEC=90;
 const FR_FOOD=[['🍎','Elma','APPLE'],['🍌','Muz','BANANA'],['🍇','Üzüm','GRAPES'],['🍓','Çilek','STRAWBERRY'],['🍉','Karpuz','WATERMELON'],
   ['🍊','Portakal','ORANGE'],['🍐','Armut','PEAR'],['🍒','Kiraz','CHERRIES'],['🍑','Şeftali','PEACH'],['🍍','Ananas','PINEAPPLE'],
@@ -2600,20 +2615,27 @@ async function frCamera(){
   const o=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate:d},
     runningMode:'VIDEO', numFaces:1, outputFaceBlendshapes:true, minFaceDetectionConfidence:0.5, minFacePresenceConfidence:0.5, minTrackingConfidence:0.5});
   try{ FR.fl=await vision.FaceLandmarker.createFromOptions(fileset,o('GPU')); }catch(e){ FR.fl=await vision.FaceLandmarker.createFromOptions(fileset,o('CPU')); } }
-function frMark(){ document.querySelectorAll('.scn').forEach(b=>b.classList.toggle('sel', FR.sel ? b.dataset.scn==='fruit' : b.dataset.scn===themeId)); }
+function frMark(){ const id=FR.kind==='num'?'numbers':'fruit'; document.querySelectorAll('.scn').forEach(b=>b.classList.toggle('sel', FR.sel ? b.dataset.scn===id : b.dataset.scn===themeId)); }
 async function fruitStart(kb){
   audioInit(); keepAwake(); FR.kb=kb; S.keyboard=kb; $('menuErr').textContent='';
   if(!kb){ try{ show('loading'); $('loadMsg').textContent='Kamera açılıyor. Tarayıcı izin isterse "İzin ver" seçeneğine tıklayın.'; await frCamera(); }
     catch(e){ console.error(e); show('menu'); $('menuErr').textContent='Kamera ya da yüz algılama açılamadı. Kamera iznini ve internet bağlantısını kontrol edin. ('+(e.message||e)+')'; return; } }
   show(null); frC.classList.remove('hidden'); $('btnHome').classList.remove('hidden');
-  Object.assign(FR,{on:true, items:[], pops:[], score:0, playT:0, state:'count', t0:now(), lastT:now(), next:0, seenAt:now(), spoke:0, lastVT:-1,
+  Object.assign(FR,{on:true, items:[], pops:[], score:0, playT:0, state:'count', t0:now(), lastT:now(), next:0, seenAt:now(), spoke:0, lastVT:-1, lv:0, label:null, target:0,
     st:{food:0, miss:0, badAte:0, badAvoid:0, plus:0, minus:0}});
+  if(FR.kind==='num') numNewTarget();
   FR.mouth.seen=kb; kayit('oyun başladı'); }
 function fruitStop(){ FR.on=false; FR.state='off'; frC.classList.add('hidden'); try{ speechSynthesis.cancel(); }catch(e){} }
 function frEnd(){ FR.state='over'; FR.on=false; frC.classList.add('hidden');
-  if(FR.score>FR.best){ FR.best=FR.score; try{ localStorage.setItem('ormanKosusuMeyveBest',FR.best); }catch(e){} }
+  const num=FR.kind==='num', bk=num?'bestN':'best'; if(FR.score>FR[bk]){ FR[bk]=FR.score; try{ localStorage.setItem(num?'ormanKosusuSayiBest':'ormanKosusuMeyveBest',FR[bk]); }catch(e){} }
   kayit('oyun bitti', FR.score); const s=FR.st;
-  $('bigScore').textContent=FR.score; $('bestLine').textContent='En iyi puan: '+FR.best;
+  $('bigScore').textContent=FR.score; $('bestLine').textContent='En iyi puan: '+FR[bk];
+  if(num){ $('report').innerHTML=`<thead><tr><th>Ne oldu</th><th>Sayı</th><th>Puan</th></tr></thead><tbody>
+    <tr><td>Doğru sayıyı yeme</td><td>${s.food}</td><td>+${s.food*10}</td></tr>
+    <tr><td>Yanlış sayıyı yeme</td><td class="${s.badAte?'neg':''}">${s.badAte}</td><td class="${s.badAte?'neg':''}">${-s.badAte*3}</td></tr>
+    <tr><td>Kaçan doğru sayı</td><td class="${s.miss?'neg':''}">${s.miss}</td><td class="${s.miss?'neg':''}">${-s.miss*2}</td></tr></tbody>
+    <tfoot><tr><td>Toplam (kazanılan +${s.plus} / kaybedilen ${s.minus})</td><td></td><td>${FR.score}</td></tr></tfoot>`;
+    show('over'); say('Tur bitti. Puanın '+FR.score+'. Harika sayıyorsun!',true); sfx.good(); return; }
   $('report').innerHTML=`<thead><tr><th>Ne oldu</th><th>Sayı</th><th>Puan</th></tr></thead><tbody>
     <tr><td>Yenen meyve</td><td>${s.food}</td><td>+${s.food*10}</td></tr>
     <tr><td>Kaçan meyve</td><td class="${s.miss?'neg':''}">${s.miss}</td><td class="${s.miss?'neg':''}">${-s.miss*2}</td></tr>
@@ -2661,7 +2683,7 @@ function fruitFrame(){
   const fs=Math.min(W,H)/18, m=FR.mouth, hidden = !FR.kb && t-FR.seenAt>1.0;
   // geri sayım
   if(FR.state==='count'){ const left=3-(t-FR.t0); const n=Math.ceil(left);
-    if(n!==FR.lastN){ FR.lastN=n; if(n>0){ sfx.tick(); if(n===3) say('Ağzını aç, meyveleri ye!',true); } else sfx.go(); }
+    if(n!==FR.lastN){ FR.lastN=n; if(n>0){ sfx.tick(); if(n===3) say(FR.kind==='num'?'İngilizce söylenen sayıyı ağzınla ye!':'Ağzını aç, meyveleri ye!',true); } else sfx.go(); }
     if(left<=0){ FR.state='play'; FR.next=0.5; }
     frText(g, n>0?String(n):'BAŞLA!', W/2, H*0.45, fs*3.2, '#ffd34d'); }
   else if(FR.state==='play'){
@@ -2670,28 +2692,39 @@ function fruitFrame(){
       FR.playT+=dt; const lv=FR.playT<30?1:FR.playT<60?2:3;
       if(lv!==FR.lv){ if(FR.lv) say(lv===2?'Meyveler hızlanıyor':'Daha da hızlı!',true); FR.lv=lv; }
       FR.next-=dt; const live=FR.items.filter(i=>!i.eaten).length;
-      if(FR.next<=0 && live<(lv===3?2:1)){ frSpawn(W,H,lv); FR.next=[1.6,1.2,0.9][lv-1]; }
+      if(FR.kind==='num'){ if(FR.next<=0 && live===0){ numWave(W,H,lv); FR.next=0.8; } }
+      else if(FR.next<=0 && live<(lv===3?2:1)){ frSpawn(W,H,lv); FR.next=[1.6,1.2,0.9][lv-1]; }
       for(const it of FR.items){
         if(it.eaten){ it.eaten+=dt; continue; }
         it.y+=it.vy*dt; it.ph+=dt*2.2; const ix=(it.x+Math.sin(it.ph)*it.sway)*W, iy=it.y*H;
         const d=Math.hypot(ix-m.x*W, iy-m.y*H), reach=Math.max(m.w*0.75, it.size*0.45);
         if(m.open && d<reach){ it.eaten=0.001; it.ex=ix; it.ey=iy;
-          if(it.bad){ FR.st.badAte++; frPts(-5, ix, iy, 'Iyy!'); sfx.bad(); say('Iyy! '+it.tr+' yenmez',true); }
+          if(FR.kind==='num'){
+            if(it.num===FR.target){ FR.st.food++; frPts(10, ix, iy, ''); sfx.coin(); sfx.good(); FR.learn={n:it.num, t:now()};
+              try{ speechSynthesis.cancel(); }catch(e){} sayEn(NUM_EN[it.num].toLowerCase()+'! Great!'); say(NUM_TR[it.num]+', aferin!',false);
+              for(const o of FR.items) if(o!==it && !o.eaten) o.gone=true; numNewTarget(); FR.next=2.0; }
+            else { FR.st.badAte++; frPts(-3, ix, iy, ''); sfx.bad(); try{ speechSynthesis.cancel(); }catch(e){} sayEn('No, that is '+NUM_EN[it.num].toLowerCase()); say('Bu '+NUM_TR[it.num]+'. '+NUM_TR[FR.target]+' sayısını bul',false); }
+          }
+          else if(it.bad){ FR.st.badAte++; frPts(-5, ix, iy, 'Iyy!'); sfx.bad(); say('Iyy! '+it.tr+' yenmez',true); }
           else { FR.st.food++; frPts(10, ix, iy, ''); sfx.coin(); sfx.good(); if(FR.st.food%3===1) say(['Afiyet olsun','Hamm!','Çok lezzetli','Süper'][Math.floor(Math.random()*4)],true); } }
         else if(it.y>1.12){ it.gone=true;
-          if(it.bad){ FR.st.badAvoid++; frPts(3, ix, H*0.9, 'Aferin'); }
+          if(FR.kind==='num'){ if(it.num===FR.target){ FR.st.miss++; FR.score=Math.max(0,FR.score-2); FR.st.minus-=2; } }
+          else if(it.bad){ FR.st.badAvoid++; frPts(3, ix, H*0.9, 'Aferin'); }
           else { FR.st.miss++; FR.score=Math.max(0,FR.score-2); FR.st.minus-=2; } } }
       FR.items=FR.items.filter(i=>!i.gone && i.eaten<0.35);
       if(FR.playT>=FR_SEC && !FR.items.some(i=>!i.eaten)){ frEnd(); return; } } }
   // düşen şeyler
-  for(const it of FR.items){ const sp=frSprite(it.e); let ix=(it.x+Math.sin(it.ph)*it.sway)*W, iy=it.y*H, sz=it.size, a=1;
+  for(const it of FR.items){ const sp=it.num?numSprite(it.num):frSprite(it.e); let ix=(it.x+Math.sin(it.ph)*it.sway)*W, iy=it.y*H, sz=it.size, a=1;
     if(it.eaten){ const k=Math.min(1,it.eaten/0.3); ix=it.ex+(m.x*W-it.ex)*k; iy=it.ey+(m.y*H-it.ey)*k; sz*=1-k*0.85; a=1-k*0.6; }
     g.save(); g.globalAlpha=a; g.translate(ix,iy); g.rotate(it.rot*Math.sin(it.ph*0.7)); g.drawImage(sp,-sz/2,-sz/2,sz,sz); g.restore(); }
   // ağız göstergesi
   if(m.seen && !hidden){ g.lineWidth=Math.max(3,fs*0.18); g.strokeStyle=m.open?'rgba(125,255,138,.9)':'rgba(255,255,255,.55)';
     g.beginPath(); g.ellipse(m.x*W, m.y*H, m.w*0.65, m.w*(m.open?0.55:0.3), 0, 0, 7); g.stroke(); }
   // ad: Türkçe ve İngilizce
-  const L=FR.label; if(L && FR.state==='play' && !hidden){ frText(g, L.tr.toLocaleUpperCase('tr-TR'), W/2, H*0.80, fs*1.9, L.bad?'#ff9a8a':'#ffe14d'); frText(g, L.en, W/2, H*0.80+fs*2.0, fs*1.3, '#ffffff'); }
+  if(FR.kind==='num' && FR.state==='play' && !hidden){ const lr=FR.learn && now()-FR.learn.t<1.6;
+    if(lr){ frText(g, FR.learn.n+' = '+NUM_EN[FR.learn.n], W/2, H*0.80, fs*1.9, '#7dff8a'); frText(g, NUM_TR[FR.learn.n].toLocaleUpperCase('tr-TR'), W/2, H*0.80+fs*2.0, fs*1.2, '#fff'); }
+    else if(FR.target){ frText(g, 'EAT  '+NUM_EN[FR.target], W/2, H*0.80, fs*1.9, '#ffe14d'); frText(g, '('+NUM_TR[FR.target]+')', W/2, H*0.80+fs*2.0, fs*1.0, '#fff'); } }
+  const L=FR.kind==='num'?null:FR.label; if(L && FR.state==='play' && !hidden){ frText(g, L.tr.toLocaleUpperCase('tr-TR'), W/2, H*0.80, fs*1.9, L.bad?'#ff9a8a':'#ffe14d'); frText(g, L.en, W/2, H*0.80+fs*2.0, fs*1.3, '#ffffff'); }
   // puanlar
   FR.pops=FR.pops.filter(p=>t-p.t<1.1); for(const p of FR.pops){ const k=(t-p.t)/1.1; g.globalAlpha=1-k; frText(g,p.txt,p.x,p.y-k*H*0.08,fs*1.2,p.good?'#7dff8a':'#ffb0a3'); g.globalAlpha=1; }
   // üst bilgi
@@ -2732,7 +2765,8 @@ function setAV(m){ avatarMode=m; try{ localStorage.setItem('ormanKosusuGorunum',
 document.querySelectorAll('.av').forEach(b=>b.onclick=()=>{ setAV(b.dataset.av); audioInit(); say(b.dataset.av==='3d'?'3D karakter':'Gerçek görüntü',true); });
 setAV(avatarMode);
 document.querySelectorAll('.scn').forEach(b=>b.onclick=async ()=>{ audioInit(); const id=b.dataset.scn;
-  if(id==='fruit'){ FR.sel=true; try{ localStorage.setItem('ormanKosusuMeyve','1'); }catch(e){} frMark(); $('songRow').classList.add('hidden'); say('Meyve Ye. Ağzını açıp düşen meyveleri ye',true); return; }
+  if(id==='fruit'||id==='numbers'){ FR.sel=true; FR.kind=id==='numbers'?'num':'fruit'; try{ localStorage.setItem('ormanKosusuMeyve',FR.kind==='num'?'num':'1'); }catch(e){} frMark(); $('songRow').classList.add('hidden');
+    say(FR.kind==='num'?'Sayı Ye. İngilizce söylenen sayıyı ağzınla ye':'Meyve Ye. Ağzını açıp düşen meyveleri ye',true); return; }
   FR.sel=false; try{ localStorage.setItem('ormanKosusuMeyve','0'); }catch(e){} const def=THEMES.find(t=>t.id===id); if(def.heavy && !builtThemes[id]){ show('loading'); $('loadMsg').textContent='Gerçekçi orman yükleniyor... (güçlü cihaz önerilir)'; } await setTheme(id); updSongRow(); show('menu'); say(def.name,true); });
 function setSong(id){ songChoice=id; try{ localStorage.setItem('ormanKosusuSarki',id); }catch(e){} document.querySelectorAll('.sng').forEach(b=>b.classList.toggle('sel', b.dataset.sng===id)); }
 let pickFor='own';
